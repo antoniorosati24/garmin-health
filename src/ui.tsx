@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { go } from './nav'
+import type { Route } from './types'
+
+export function FooterNote() {
+  return (
+    <p className="footer-note">
+      Student concept prototype for H-FARM College. Not an official Garmin product. Sample data only.
+    </p>
+  )
+}
+
+export function BackTitle({ title, subtitle, back }: { title: string; subtitle?: string; back: Route }) {
+  return (
+    <div className="topbar">
+      <button className="back" type="button" onClick={() => go(back)} aria-label="Back">
+        <ChevronLeft size={20} />
+      </button>
+      <div style={{ flex: 1 }}>
+        <h1 style={{ fontSize: 26 }}>{title}</h1>
+        {subtitle ? <p className="sub">{subtitle}</p> : null}
+      </div>
+    </div>
+  )
+}
+
+export function Section({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <div className="section-head">
+      <h2>{title}</h2>
+      {action}
+    </div>
+  )
+}
+
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (next: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      className={`switch ${on ? 'on' : ''}`}
+      aria-pressed={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+    />
+  )
+}
+
+export function LinkRow({
+  title,
+  detail,
+  badge,
+  onClick,
+}: {
+  title: string
+  detail: string
+  badge?: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button className="row" type="button" onClick={onClick}>
+      <div className="grow">
+        <h3>{title}</h3>
+        <p className="small">{detail}</p>
+      </div>
+      {badge}
+      <ChevronRight className="chev" size={18} />
+    </button>
+  )
+}
