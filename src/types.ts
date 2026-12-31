@@ -31,6 +31,7 @@ export type RecipientId =
   | 'physio'
   | 'nutrition'
   | 'nurse'
+  | 'sports'
   | 'insurer'
   | 'research'
 
@@ -66,9 +67,11 @@ export type SourceState = {
   lastSync: string
 }
 
+export type CoachPlanId = 'free' | 'pro' | 'ultra'
+
 export type AppState = {
-  tier: 'free' | 'care'
-  coachPremium: boolean
+  careSubscribed: boolean
+  coachPlan: CoachPlanId
   supportOpen: boolean
   supportNote: string
   plan: PlanStep[]

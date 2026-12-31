@@ -16,7 +16,7 @@ export function RewardsScreen() {
       </div>
 
       <p className="note">
-        This programme never sets or changes a premium. Joining, leaving or missing a challenge does not affect cover, price or acceptance. Lumen Salute receives reward events only, such as “weekly activity goal reached”.
+        This programme never sets or changes a premium. Joining, leaving or missing a challenge does not affect cover, price or acceptance. The rewards insurer receives reward events only, such as “weekly activity goal reached”.
       </p>
 
       <Section title="Challenges" />
@@ -71,7 +71,7 @@ export function RewardsScreen() {
       <Section title="What the insurer sees" />
       <article className="card">
         <p className="sub" style={{ marginTop: 0 }}>
-          Example event sent this week: “Elena · weekly activity goal reached · 20 Jan”. No heart-rate trace, no sleep score, no care briefing, and no risk score.
+          Example event sent this week: “User · weekly activity goal reached · 20 Jan”. No heart-rate trace, no sleep score, no care briefing, and no risk score.
         </p>
       </article>
 
@@ -79,8 +79,8 @@ export function RewardsScreen() {
       <article className="card">
         <p className="sub" style={{ marginTop: 0 }}>
           {state.employerProgramme
-            ? 'Adriatica Labs dashboard: 64% of opted-in colleagues joined a challenge this month. Group step goal 68%. No names, no individual metrics.'
-            : 'You are not in the employer programme. Adriatica Labs receives nothing about you.'}
+            ? 'Employer dashboard: 64% of opted-in colleagues joined a challenge this month. Group step goal 68%. No names, no individual metrics.'
+            : 'User is not in the employer programme. The employer receives nothing about this profile.'}
         </p>
       </article>
       <FooterNote />

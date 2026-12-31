@@ -5,7 +5,7 @@ type ChartProps = {
   fill?: boolean
 }
 
-export function Sparkline({ values, color = '#0072ce', height = 36, fill = true }: ChartProps) {
+export function Sparkline({ values, color = '#007cc3', height = 36, fill = true }: ChartProps) {
   const width = 120
   const min = Math.min(...values)
   const max = Math.max(...values)
@@ -20,13 +20,13 @@ export function Sparkline({ values, color = '#0072ce', height = 36, fill = true 
 
   return (
     <svg className="spark" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" width="100%" height={height} aria-hidden="true">
-      {fill ? <path d={area} fill={color} opacity="0.12" /> : null}
+      {fill ? <path d={area} fill={color} opacity="0.18" /> : null}
       <path d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
 
-export function Bars({ values, color = '#0072ce' }: { values: number[]; color?: string }) {
+export function Bars({ values, color = '#007cc3' }: { values: number[]; color?: string }) {
   const max = Math.max(...values) || 1
   return (
     <div className="bars" aria-hidden="true">
@@ -37,20 +37,20 @@ export function Bars({ values, color = '#0072ce' }: { values: number[]; color?: 
   )
 }
 
-export function Ring({ value, label }: { value: number; label: string }) {
+export function Ring({ value, label, color = '#1aa3e0' }: { value: number; label: string; color?: string }) {
   const radius = 34
   const circ = 2 * Math.PI * radius
   const offset = circ - (Math.min(100, Math.max(0, value)) / 100) * circ
   return (
     <div className="ring">
       <svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true">
-        <circle cx="42" cy="42" r={radius} fill="none" stroke="#e6edf3" strokeWidth="8" />
+        <circle cx="42" cy="42" r={radius} fill="none" stroke="#2a2a2a" strokeWidth="8" />
         <circle
           cx="42"
           cy="42"
           r={radius}
           fill="none"
-          stroke="#0072ce"
+          stroke={color}
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={circ}
@@ -62,6 +62,15 @@ export function Ring({ value, label }: { value: number; label: string }) {
         <strong>{value}</strong>
         <span>{label}</span>
       </div>
+    </div>
+  )
+}
+
+export function ScaleBar({ value, max = 100 }: { value: number; max?: number }) {
+  const pct = Math.min(100, Math.max(0, (value / max) * 100))
+  return (
+    <div className="scale" aria-hidden="true">
+      <i style={{ left: `${pct}%` }} />
     </div>
   )
 }

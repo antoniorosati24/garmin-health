@@ -11,7 +11,7 @@ export function DoctorScreen() {
       <div className="topbar">
         <div>
           <p className="eyebrow">Clinician view</p>
-          <h1>Dr. Bellini’s list</h1>
+          <h1>Family Doctor list</h1>
           <p className="sub">A demo of the second customer: the doctor. Wellness briefings only.</p>
         </div>
       </div>
@@ -19,7 +19,7 @@ export function DoctorScreen() {
       <Section title="Patients" />
       <div className="stack">
         {patients.map((patient) => {
-          const paused = patient.id === 'elena' ? !gpSharing : !patient.shared
+          const paused = patient.id === 'p1024' ? !gpSharing : !patient.shared
           return (
             <LinkRow
               key={patient.id}
@@ -32,7 +32,7 @@ export function DoctorScreen() {
         })}
       </div>
       <button className="btn secondary block" style={{ marginTop: 14 }} type="button" onClick={() => go({ name: 'more' })}>
-        Back to Elena’s app
+        Back to User app
       </button>
       <FooterNote />
     </div>
@@ -42,8 +42,8 @@ export function DoctorScreen() {
 export function PatientScreen({ id }: { id: string }) {
   const { state, gpSharing, setDoctorNote } = useStore()
   const patient = patients.find((item) => item.id === id) ?? patients[0]
-  const elenaBlocked = patient.id === 'elena' && !gpSharing
-  const blocked = elenaBlocked || (!patient.shared && patient.id !== 'elena')
+  const userBlocked = patient.id === 'p1024' && !gpSharing
+  const blocked = userBlocked || (!patient.shared && patient.id !== 'p1024')
 
   return (
     <div className="screen">
@@ -52,13 +52,13 @@ export function PatientScreen({ id }: { id: string }) {
         <p className="note">This patient is not sharing wellness data. The chart stays closed. A revoked consent stops the feed immediately.</p>
       ) : (
         <div className="stack">
-          <p className="note blue">AI briefing · wellness summary · human in the loop. Last update {patient.id === 'elena' ? 'today, 07:42' : patient.last}.</p>
+          <p className="note blue">AI briefing · wellness summary · human in the loop. Last update {patient.id === 'p1024' ? 'today, 07:42' : patient.last}.</p>
           <article className="card">
             <h3>Shared picture</h3>
             <p className="sub">
-              {patient.id === 'elena'
+              {patient.id === 'p1024'
                 ? 'Resting heart rate 58 bpm. HRV 52 ms. Sleep 7h 24m last night. Walk plan 3 of 5. Labs shared by the patient, not interpreted here.'
-                : patient.id === 'marco'
+                : patient.id === 'p2048'
                   ? 'Walking minutes below the rehab plan on two days. Resting heart rate stable. No acute event flag.'
                   : 'Return-to-run load is inside the agreed range. Sleep is regular. No referral suggested by the summary.'}
             </p>
@@ -73,10 +73,10 @@ export function PatientScreen({ id }: { id: string }) {
               className="field"
               value={state.doctorNotes[patient.id] ?? ''}
               onChange={(event) => setDoctorNote(patient.id, event.target.value)}
-              placeholder="Your note stays in this demo browser."
+              placeholder="The note stays in this demo browser."
             />
           </label>
-          {patient.id === 'elena' ? (
+          {patient.id === 'p1024' ? (
             <p className="small">Plan steps completed: {state.plan.filter((step) => step.done).length} of {state.plan.length}.</p>
           ) : null}
         </div>

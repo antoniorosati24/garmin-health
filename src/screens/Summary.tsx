@@ -1,9 +1,9 @@
 import { dayLabels, DEMO_DATE, insights, metrics, user } from '../data'
 import { ChevronLeft } from 'lucide-react'
-import { Bars, Ring, Sparkline } from '../charts'
+import { Bars, Ring, ScaleBar, Sparkline } from '../charts'
 import { go } from '../nav'
 import { useStore } from '../state'
-import { FooterNote, LinkRow, Section } from '../ui'
+import { FooterNote, LinkRow, Section, UserAvatar } from '../ui'
 
 export function SummaryScreen() {
   const { state, gpSharing } = useStore()
@@ -14,12 +14,10 @@ export function SummaryScreen() {
       <div className="topbar">
         <div>
           <p className="eyebrow">Garmin Health</p>
-          <h1>Good morning, {user.first}</h1>
+          <h1>Good morning, {user.name}</h1>
           <p className="sub">{DEMO_DATE} · Sample data</p>
         </div>
-        <button className="avatar" type="button" onClick={() => go({ name: 'more' })} aria-label="Open more">
-          {user.initials}
-        </button>
+        <UserAvatar onClick={() => go({ name: 'more' })} />
       </div>
 
       <section className="hero">
@@ -28,19 +26,26 @@ export function SummaryScreen() {
           <h1>Ready for an easy day</h1>
           <p className="sub">Sleep and HRV recovered overnight. The care plan still asks for a 20-minute walk.</p>
         </div>
-        <Ring value={battery ? Number(battery.value) : 0} label="Body Battery" />
+        <Ring value={battery ? Number(battery.value) : 0} label="Body Battery" color={battery?.color} />
       </section>
 
       <Section title="Pinned" />
       <div className="grid-2">
         {metrics.map((metric) => (
-          <button key={metric.id} className="metric" type="button" onClick={() => go({ name: 'metric', id: metric.id })}>
+          <button
+            key={metric.id}
+            className="metric"
+            type="button"
+            style={{ ['--metric' as string]: metric.color }}
+            onClick={() => go({ name: 'metric', id: metric.id })}
+          >
             <span className="label">{metric.label}</span>
             <span className="value">
               {metric.value}
               {metric.unit ? <small>{metric.unit}</small> : null}
             </span>
-            <Sparkline values={metric.series} />
+            <Sparkline values={metric.series} color={metric.color} />
+            {'scale' in metric && metric.scale ? <ScaleBar value={metric.scale} max={metric.scaleMax} /> : null}
             <span className="hint">{metric.trend}</span>
           </button>
         ))}
@@ -61,8 +66,8 @@ export function SummaryScreen() {
       <div className="stack">
         <LinkRow
           title="Care follow-up"
-          detail={gpSharing ? 'Dr. Bellini · Monday 25 Jan, 09:30' : 'Sharing with your doctor is off'}
-          badge={<span className="badge">{state.tier === 'care' ? 'Care+' : 'Free'}</span>}
+          detail={gpSharing ? 'Family Doctor · Monday 25 Jan, 09:30' : 'Sharing with the Family Doctor is off'}
+          badge={<span className="badge">{state.careSubscribed ? 'Care' : 'Hub'}</span>}
           onClick={() => go({ name: 'care' })}
         />
         <LinkRow
@@ -97,15 +102,16 @@ export function MetricScreen({ id }: { id: string }) {
           <h1>{metric.label}</h1>
         </div>
       </div>
-      <section className="card">
-        <p className="value" style={{ fontSize: 42, fontWeight: 800, letterSpacing: '-0.05em' }}>
+      <section className="card metric-hero" style={{ ['--metric' as string]: metric.color }}>
+        <p className="value" style={{ fontSize: 42, fontWeight: 700, letterSpacing: '-0.04em' }}>
           {metric.value}
           {metric.unit ? <small style={{ fontSize: 16, marginLeft: 6, color: 'var(--muted)' }}>{metric.unit}</small> : null}
         </p>
         <p className="sub">{metric.trend}</p>
         <div className="chart-block">
-          {useBars ? <Bars values={metric.series} /> : <Sparkline values={metric.series} height={132} />}
+          {useBars ? <Bars values={metric.series} color={metric.color} /> : <Sparkline values={metric.series} color={metric.color} height={132} />}
         </div>
+        {'scale' in metric && metric.scale ? <ScaleBar value={metric.scale} max={metric.scaleMax} /> : null}
         <div className="day-axis">
           {dayLabels.map((day) => (
             <span className="small" key={day}>
