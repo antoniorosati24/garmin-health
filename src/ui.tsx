@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, User } from 'lucide-react'
 import { go } from './nav'
 import type { Route } from './types'
 
@@ -8,6 +8,29 @@ export function FooterNote() {
     <p className="footer-note">
       Student concept prototype for H-FARM College. Not an official Garmin product. Sample data only.
     </p>
+  )
+}
+
+export function UserAvatar({ onClick }: { onClick?: () => void }) {
+  if (onClick) {
+    return (
+      <button className="avatar" type="button" onClick={onClick} aria-label="Open more">
+        <User size={18} />
+      </button>
+    )
+  }
+  return (
+    <div className="avatar" aria-hidden="true">
+      <User size={18} />
+    </div>
+  )
+}
+
+export function RoleAvatar() {
+  return (
+    <div className="avatar" aria-hidden="true">
+      <User size={18} />
+    </div>
   )
 }
 

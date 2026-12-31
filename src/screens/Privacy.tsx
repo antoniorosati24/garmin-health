@@ -15,7 +15,7 @@ export function PrivacyScreen() {
       <div className="topbar">
         <div>
           <p className="eyebrow">Privacy and sharing</p>
-          <h1>You are in charge</h1>
+          <h1>User is in charge</h1>
           <p className="sub">Granular consent for each recipient and each data type. Revoke in one tap.</p>
         </div>
       </div>
@@ -81,7 +81,7 @@ export function PrivacyScreen() {
       <article className="card">
         <div className="price">
           <div>
-            <h3>Adriatica Labs programme</h3>
+            <h3>Employer programme</h3>
             <p className="small">Optional. Leaving it has no effect on your job.</p>
           </div>
           <Toggle on={state.employerProgramme} label="Employer programme" onChange={setEmployerProgramme} />

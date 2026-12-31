@@ -73,7 +73,7 @@ function Shell() {
       <div className={`phone ${clinician ? 'doctor' : ''}`}>
         {clinician ? (
           <div className="banner">
-            <span>Clinician demo · Dr. Marta Bellini</span>
+            <span>Clinician demo · Family Doctor</span>
             <button type="button" onClick={() => go({ name: 'summary' })}>Patient app</button>
           </div>
         ) : null}

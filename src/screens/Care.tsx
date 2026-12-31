@@ -1,16 +1,11 @@
 import { useState } from 'react'
-import { clinicians, DEMO_DATE, journey, user } from '../data'
+import { carePlan, clinicians, DEMO_DATE, journey } from '../data'
 import { go } from '../nav'
 import { useStore } from '../state'
-import { BackTitle, FooterNote, Section } from '../ui'
-
-function initials(name: string) {
-  const parts = name.replace('Dr. ', '').split(' ').filter(Boolean)
-  return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase()
-}
+import { BackTitle, FooterNote, RoleAvatar, Section } from '../ui'
 
 export function CareScreen() {
-  const { state, requestSupport, setTier, toggleStep, gpSharing } = useStore()
+  const { state, requestSupport, setCareSubscribed, toggleStep, gpSharing } = useStore()
   const [note, setNote] = useState('')
   const [ask, setAsk] = useState(false)
   const contact = clinicians[0]
@@ -21,7 +16,7 @@ export function CareScreen() {
       <div className="topbar">
         <div>
           <p className="eyebrow">Care team</p>
-          <h1>One person who follows you</h1>
+          <h1>One role who follows the plan</h1>
           <p className="sub">Ask for support, build a plan, then review the route together.</p>
         </div>
       </div>
@@ -29,19 +24,19 @@ export function CareScreen() {
       <section className="card">
         <p className="eyebrow">Single point of contact</p>
         <h2>{contact.name}</h2>
-        <p className="sub">{contact.role} · {contact.place}</p>
+        <p className="sub">{contact.place}</p>
         <p className="small" style={{ marginTop: 8 }}>{contact.next}</p>
         <div className="btn-row" style={{ marginTop: 14 }}>
           <button className="btn" type="button" onClick={() => setAsk(true)}>Request online support</button>
         </div>
         {state.supportOpen ? (
           <p className="note good" style={{ marginTop: 12 }}>
-            Care desk received your request. Giulia Conti will reply within one working day. {state.supportNote}
+            Care desk received the request. The Nurse will reply within one working day. {state.supportNote}
           </p>
         ) : null}
       </section>
 
-      <Section title="Your journey" />
+      <Section title="Care journey" />
       <div className="journey">
         {journey.map((item, index) => (
           <div className="journey-step" key={item.id}>
@@ -58,10 +53,10 @@ export function CareScreen() {
       <div className="stack">
         {clinicians.map((person) => (
           <article className="person" key={person.id}>
-            <div className="avatar">{initials(person.name)}</div>
+            <RoleAvatar />
             <div className="grow">
               <h3>{person.name}</h3>
-              <p className="small">{person.role} · {person.next}</p>
+              <p className="small">{person.next}</p>
             </div>
             {person.contact ? <span className="badge">Contact</span> : null}
           </article>
@@ -84,37 +79,42 @@ export function CareScreen() {
         ))}
       </section>
 
-      <Section title="What your doctor sees" />
+      <Section title="What the Family Doctor sees" />
       <button className="row" type="button" onClick={() => go({ name: 'briefing' })}>
         <div className="grow">
           <h3>Pre-visit AI briefing</h3>
-          <p className="small">{gpSharing ? 'Wellness summary for Monday’s visit' : 'Hidden while sharing with Dr. Bellini is off'}</p>
+          <p className="small">{gpSharing ? 'Wellness summary for Monday’s visit' : 'Hidden while sharing with the Family Doctor is off'}</p>
         </div>
         <span className="badge">Open</span>
       </button>
 
-      <Section title="Cost estimate" />
-      <section className="card">
+      <Section title="Care subscription" />
+      <section className={`card plan-card ${state.careSubscribed ? 'current' : ''}`}>
         <div className="price">
           <div>
-            <h3>{state.tier === 'care' ? 'Care+' : 'Free'}</h3>
-            <p className="small">{state.tier === 'care' ? 'Doctor follow-up and advanced analytics' : 'Summary, sources, privacy and basic coach'}</p>
+            <h3>{carePlan.name}</h3>
+            <p className="small">One Care plan. Hub summary, sources, privacy and Free Coach stay separate.</p>
           </div>
-          <strong>{state.tier === 'care' ? '€24' : '€0'}</strong>
+          <strong>{carePlan.price}<small>{carePlan.period}</small></strong>
         </div>
-        <p className="sub">
-          {state.tier === 'care'
-            ? 'Estimate for the next 12 weeks of follow-up: €72. You confirm before anything is charged.'
-            : 'Stay on Free, or add Care+ when you want a named clinician to follow the plan with you.'}
-        </p>
-        <div className="btn-row" style={{ marginTop: 12 }}>
-          <button className={`btn ${state.tier === 'free' ? '' : 'secondary'}`} type="button" onClick={() => setTier('free')}>Free</button>
-          <button className={`btn ${state.tier === 'care' ? '' : 'secondary'}`} type="button" onClick={() => setTier('care')}>Care+ · €24/month</button>
-        </div>
+        <ul className="include-list">
+          {carePlan.includes.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <p className="small" style={{ marginTop: 10 }}>{carePlan.benchmark}</p>
+        <button
+          className={`btn block ${state.careSubscribed ? 'secondary' : ''}`}
+          style={{ marginTop: 12 }}
+          type="button"
+          onClick={() => setCareSubscribed(!state.careSubscribed)}
+        >
+          {state.careSubscribed ? 'Garmin Health Care is active in this demo' : 'Preview Garmin Health Care'}
+        </button>
       </section>
 
       <p className="note" style={{ marginTop: 12 }}>
-        Fewer organisational steps, one human point of contact, and a cost you can read before you start. {user.first}, you stay in charge of what {contact.name} can open.
+        Fewer organisational steps, one human point of contact, and a cost that can be read before starting. User stays in charge of what the {contact.name} can open.
       </p>
       <FooterNote />
 
@@ -122,14 +122,14 @@ export function CareScreen() {
         <div className="sheet-backdrop" onClick={() => setAsk(false)}>
           <div className="sheet" onClick={(event) => event.stopPropagation()}>
             <h2>Request online support</h2>
-            <p className="sub">Tell the care desk what you need. This does not share new health data by itself.</p>
-            <textarea className="field" style={{ marginTop: 12 }} value={note} onChange={(event) => setNote(event.target.value)} placeholder="For example: I want to review sleep before Monday’s visit." />
+            <p className="sub">Tell the care desk what is needed. This does not share new health data by itself.</p>
+            <textarea className="field" style={{ marginTop: 12 }} value={note} onChange={(event) => setNote(event.target.value)} placeholder="For example: review sleep before Monday’s visit." />
             <button
               className="btn block"
               style={{ marginTop: 12 }}
               type="button"
               onClick={() => {
-                requestSupport(note.trim() || 'Please call me about the care plan.')
+                requestSupport(note.trim() || 'Please call about the care plan.')
                 setAsk(false)
               }}
             >
@@ -149,12 +149,12 @@ export function BriefingScreen() {
     <div className="screen">
       <BackTitle title="Visit briefing" subtitle={`Prepared for ${DEMO_DATE}`} back={{ name: 'care' }} />
       {!gpSharing ? (
-        <p className="note">Sharing with Dr. Bellini is off. The briefing is not available to the clinic until you turn it back on.</p>
+        <p className="note">Sharing with the Family Doctor is off. The briefing is not available to the clinic until it is turned back on.</p>
       ) : (
         <div className="stack">
-          <p className="note blue">Wellness summary for the clinician. Not a diagnosis. Dr. Bellini decides what, if anything, to do with it.</p>
+          <p className="note blue">Wellness summary for the clinician. Not a diagnosis. The Family Doctor decides what, if anything, to do with it.</p>
           <article className="card">
-            <h3>Elena Marchetti, 34</h3>
+            <h3>Patient #1024, 34</h3>
             <p className="sub">Reason for follow-up: prevention plan started 12 January. Next visit Monday 25 January, 09:30.</p>
           </article>
           <article className="card">
@@ -166,11 +166,11 @@ export function BriefingScreen() {
             <p className="sub">{state.plan.filter((step) => step.done).length} of {state.plan.length} steps marked done. Evening walks: 3 of 5. No reward or insurance data is included.</p>
           </article>
           <article className="card">
-            <h3>Labs you chose to share</h3>
-            <p className="sub">December panel uploaded by Elena. Values are in the clinic file. This briefing does not interpret them.</p>
+            <h3>Labs chosen for sharing</h3>
+            <p className="sub">December panel uploaded by User. Values are in the clinic file. This briefing does not interpret them.</p>
           </article>
           <article className="card">
-            <h3>Questions Elena may ask</h3>
+            <h3>Questions Patient #1024 may ask</h3>
             <p className="sub">Whether the walking plan is enough before the physio visit, and whether the short nights need a separate sleep review.</p>
           </article>
         </div>
