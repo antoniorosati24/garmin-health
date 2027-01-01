@@ -1,152 +1,68 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows, Html, OrbitControls } from '@react-three/drei'
-import { useMemo, useRef } from 'react'
-import { MathUtils, Vector3, type Group } from 'three'
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei'
+import { useMemo, useRef, type RefObject } from 'react'
+import { ACESFilmicToneMapping, MathUtils, Vector3, type Group } from 'three'
 import { glassesFeatures } from '../data'
-import type { StoryView } from './story'
+import { GlassesModel } from './GlassesModel'
+import type { StoryCallout, StoryView } from './story'
+
+export type ProjectedCallout = StoryCallout & { x: number; y: number; visible: boolean }
 
 const hotspots: { id: string; position: [number, number, number] }[] = [
-  { id: 'hud', position: [0, 0.05, 0.72] },
-  { id: 'camera', position: [0.42, 0.12, 0.55] },
-  { id: 'sensors', position: [-0.95, 0.08, -0.15] },
-  { id: 'voice', position: [0.95, -0.02, -0.2] },
-  { id: 'battery', position: [1.15, 0.02, -0.85] },
-  { id: 'privacy', position: [-0.42, 0.16, 0.58] },
+  { id: 'hud', position: [0.15, 0.04, 1.16] },
+  { id: 'camera', position: [0.34, 0.3, 1.1] },
+  { id: 'sensors', position: [-1.26, 0.08, 0.02] },
+  { id: 'voice', position: [1.3, 0.02, -0.42] },
+  { id: 'battery', position: [1.05, -0.12, -1.05] },
+  { id: 'privacy', position: [-0.32, 0.3, 1.1] },
 ]
 
-function LensMaterial({ tint, glow }: { tint: number; glow: boolean }) {
-  return (
-    <meshPhysicalMaterial
-      color={glow ? '#9be7ff' : '#7fb7d4'}
-      transparent
-      opacity={0.22 + tint * 0.45}
-      roughness={0.04}
-      metalness={0.15}
-      transmission={Math.max(0.15, 0.82 - tint * 0.55)}
-      thickness={0.45}
-      iridescence={1}
-      iridescenceIOR={1.4}
-      iridescenceThicknessRange={[120, 480]}
-      emissive="#1aa3e0"
-      emissiveIntensity={glow ? 0.35 : 0.08}
-    />
-  )
-}
-
-function LensStack({ amount }: { amount: number }) {
-  const layers = [
-    { z: 0.18, color: '#f0c14a', label: 'solar' },
-    { z: 0.08, color: '#5b6b78', label: 'photo' },
-    { z: -0.02, color: '#4db3e6', label: 'hud' },
-    { z: -0.12, color: '#d7f3ff', label: 'fog' },
-    { z: -0.22, color: '#9ad0ea', label: 'impact' },
-  ]
-  if (amount < 0.05) return null
-  return (
-    <group position={[0, 0.02, 0.55]}>
-      {layers.map((layer, index) => (
-        <mesh key={layer.label} position={[(index - 2) * amount * 0.28, 0.02, layer.z * amount * 0.4]} rotation={[0.1, -0.35, 0]}>
-          <circleGeometry args={[0.34, 40]} />
-          <meshPhysicalMaterial
-            color={layer.color}
-            transparent
-            opacity={0.55}
-            roughness={0.08}
-            metalness={0.2}
-            iridescence={layer.label === 'hud' ? 1 : 0.3}
-            side={2}
-            emissive={layer.color}
-            emissiveIntensity={layer.label === 'hud' ? 0.4 : 0.05}
-          />
-        </mesh>
-      ))}
-      <mesh visible={false}>
-        <boxGeometry />
-        <meshBasicMaterial />
-      </mesh>
-    </group>
-  )
-}
-
-function Frame({ exploded, stack, tint, hud }: { exploded: number; stack: number; tint: number; hud: boolean }) {
-  const lensZ = 0.42 - exploded * 0.28
-  return (
-    <group>
-      <mesh position={[0, 0.02 + exploded * 0.15, 0.15]} rotation={[0.15, 0, 0]}>
-        <torusGeometry args={[0.78, 0.045, 16, 64, Math.PI]} />
-        <meshStandardMaterial color="#1b1f24" metalness={0.7} roughness={0.28} />
-      </mesh>
-      {stack < 0.05 ? (
-        <>
-          <mesh position={[-0.38, 0.02, lensZ]} rotation={[0.2, 0.15, 0]}>
-            <sphereGeometry args={[0.34, 32, 24, 0, Math.PI * 2, 0, Math.PI / 1.7]} />
-            <LensMaterial tint={tint} glow={hud} />
-          </mesh>
-          <mesh position={[0.38, 0.02, lensZ]} rotation={[0.2, -0.15, 0]}>
-            <sphereGeometry args={[0.34, 32, 24, 0, Math.PI * 2, 0, Math.PI / 1.7]} />
-            <LensMaterial tint={tint} glow={hud} />
-          </mesh>
-        </>
-      ) : (
-        <LensStack amount={stack} />
-      )}
-      {null}
-      <mesh position={[0, 0.08 + exploded * 0.2, 0.62]}>
-        <boxGeometry args={[0.16, 0.05, 0.08]} />
-        <meshStandardMaterial color="#0d1116" metalness={0.6} roughness={0.3} />
-      </mesh>
-      <mesh position={[0.46, 0.12, 0.52 + exploded * 0.25]}>
-        <sphereGeometry args={[0.045, 16, 16]} />
-        <meshStandardMaterial color="#111" emissive="#007cc3" emissiveIntensity={0.6} />
-      </mesh>
-      <mesh position={[-0.46, 0.14, 0.5]}>
-        <sphereGeometry args={[0.025, 12, 12]} />
-        <meshStandardMaterial color="#3ddc84" emissive="#3ddc84" emissiveIntensity={0.8} />
-      </mesh>
-      <Temple side={-1} exploded={exploded} />
-      <Temple side={1} exploded={exploded} />
-    </group>
-  )
-}
-
-function Temple({ side, exploded }: { side: number; exploded: number }) {
-  const x = side * (0.82 + exploded * 0.45)
-  return (
-    <group position={[x, 0.02, -0.15 - exploded * 0.2]} rotation={[0, side * 0.18, 0]}>
-      <mesh position={[0, 0, -0.35]}>
-        <boxGeometry args={[0.08, 0.07, 1.05]} />
-        <meshStandardMaterial color="#15191e" metalness={0.55} roughness={0.32} />
-      </mesh>
-      <mesh position={[side * 0.02, 0.01, -0.05]}>
-        <boxGeometry args={[0.05, 0.04, 0.16]} />
-        <meshStandardMaterial color="#007cc3" emissive="#007cc3" emissiveIntensity={0.35} />
-      </mesh>
-      <mesh position={[0, -0.01, -0.55]}>
-        <boxGeometry args={[0.09, 0.05, 0.18]} />
-        <meshStandardMaterial color="#2a3138" />
-      </mesh>
-      <mesh position={[side * 0.05, 0, -0.82 - exploded * 0.15]}>
-        <boxGeometry args={[0.07, 0.08, 0.22]} />
-        <meshStandardMaterial color="#0f1418" metalness={0.4} roughness={0.4} />
-      </mesh>
-      {side > 0 ? (
-        <mesh position={[0.06, 0.05, -0.2]}>
-          <cylinderGeometry args={[0.025, 0.025, 0.03, 16]} />
-          <meshStandardMaterial color="#d9dee3" />
-        </mesh>
-      ) : null}
-    </group>
-  )
-}
-
-function CameraRig({ view, explore }: { view: StoryView; explore: boolean }) {
+function CameraRig({ view, explore, compact }: { view: StoryView; explore: boolean; compact: boolean }) {
   const { camera } = useThree()
   const target = useMemo(() => new Vector3(), [])
-  useFrame(() => {
+  const look = useMemo(() => new Vector3(), [])
+  useFrame((_, delta) => {
     if (explore) return
-    target.set(...view.cam)
-    camera.position.lerp(target, 0.06)
-    camera.lookAt(0, 0, 0.1)
+    const close = view.id === 'lens' || view.id === 'tint' || view.id === 'top'
+    const pull = compact && !close ? 0.88 : 1
+    target.set(view.cam[0] * pull, view.cam[1] * pull, view.cam[2] * pull)
+    look.set(...view.look)
+    const t = 1 - Math.exp(-delta * 3.4)
+    camera.position.lerp(target, t)
+    camera.lookAt(look)
+  })
+  return null
+}
+
+function CalloutProjector({
+  callouts,
+  group,
+  onProject,
+}: {
+  callouts: StoryCallout[]
+  group: RefObject<Group | null>
+  onProject: (items: ProjectedCallout[]) => void
+}) {
+  const { camera, size } = useThree()
+  const point = useMemo(() => new Vector3(), [])
+  const last = useRef('')
+
+  useFrame(() => {
+    if (!group.current) return
+    const next = callouts.map((callout) => {
+      point.set(...callout.anchor)
+      group.current?.localToWorld(point)
+      point.project(camera)
+      const x = (point.x * 0.5 + 0.5) * size.width
+      const y = (-point.y * 0.5 + 0.5) * size.height
+      const visible = point.z < 1 && x > 8 && x < size.width - 8 && y > 8 && y < size.height - 8
+      return { ...callout, x, y, visible }
+    })
+    const stamp = next.map((item) => `${item.label}:${item.x.toFixed(1)}:${item.y.toFixed(1)}:${item.visible}`).join('|')
+    if (stamp !== last.current) {
+      last.current = stamp
+      onProject(next)
+    }
   })
   return null
 }
@@ -157,30 +73,39 @@ function Rig({
   autoRotate,
   selected,
   onSelect,
+  scale,
+  groupRef,
 }: {
   view: StoryView
   explore: boolean
   autoRotate: boolean
   selected: string
   onSelect: (id: string) => void
+  scale: number
+  groupRef: RefObject<Group | null>
 }) {
-  const ref = useRef<Group>(null)
   useFrame((_, delta) => {
-    if (!ref.current) return
-    if (explore && autoRotate) ref.current.rotation.y += delta * 0.35
+    const group = groupRef.current
+    if (!group) return
+    if (explore && autoRotate) group.rotation.y += delta * 0.28
     if (!explore) {
-      ref.current.rotation.x = MathUtils.lerp(ref.current.rotation.x, view.rot[0], 0.06)
-      ref.current.rotation.y = MathUtils.lerp(ref.current.rotation.y, view.rot[1], 0.06)
-      ref.current.rotation.z = MathUtils.lerp(ref.current.rotation.z, view.rot[2], 0.06)
+      group.rotation.x = MathUtils.lerp(group.rotation.x, view.rot[0], 0.06)
+      group.rotation.y = MathUtils.lerp(group.rotation.y, view.rot[1], 0.06)
+      group.rotation.z = MathUtils.lerp(group.rotation.z, view.rot[2], 0.06)
     }
   })
 
   return (
-    <group ref={ref} position={[0, -0.05, 0]}>
-      <Frame exploded={explore ? 0 : view.exploded} stack={explore ? 0 : view.stack} tint={view.tint} hud={explore ? false : view.hud} />
+    <group ref={groupRef} position={[0, -0.02, 0]} scale={scale}>
+      <GlassesModel
+        exploded={explore ? 0 : view.exploded}
+        stack={explore ? 0 : view.stack}
+        tint={view.tint}
+        hud={explore ? selected === 'hud' : view.hud}
+      />
       {explore
         ? hotspots.map((spot) => (
-            <Html key={spot.id} position={spot.position} center distanceFactor={6}>
+            <Html key={spot.id} position={spot.position} center distanceFactor={4.2}>
               <button
                 type="button"
                 className={`hotspot ${selected === spot.id ? 'on' : ''}`}
@@ -194,29 +119,70 @@ function Rig({
   )
 }
 
+function Studio() {
+  return (
+    <>
+      <color attach="background" args={['#000000']} />
+      <ambientLight intensity={0.18} />
+      <directionalLight position={[2.4, 3.2, 2.2]} intensity={0.85} />
+      <directionalLight position={[-3.2, 1.2, -1.4]} intensity={0.55} color="#9fd4ff" />
+      <directionalLight position={[0.2, 1.4, -2.6]} intensity={0.7} color="#ffffff" />
+      <Environment resolution={256} environmentIntensity={0.85}>
+        <Lightformer intensity={2.1} position={[0, 4.5, -1]} scale={[12, 6, 1]} />
+        <Lightformer intensity={1.4} position={[-4.5, 1.2, 1.5]} scale={[3, 8, 1]} color="#d7f1ff" />
+        <Lightformer intensity={1.1} position={[4.2, 0.4, 1.2]} scale={[2.5, 7, 1]} color="#ffffff" />
+        <Lightformer intensity={2.4} position={[0, 0.4, 4.5]} scale={[6, 3, 1]} color="#e7f6ff" />
+        <Lightformer intensity={0.7} position={[0, -2, 2]} scale={[8, 2, 1]} color="#8eb6cc" />
+      </Environment>
+    </>
+  )
+}
+
 export default function GlassesCanvas({
   view,
   explore,
   autoRotate,
   selected,
   onSelect,
+  compact,
+  onProject,
 }: {
   view: StoryView
   explore: boolean
   autoRotate: boolean
   selected: string
   onSelect: (id: string) => void
+  compact: boolean
+  onProject: (items: ProjectedCallout[]) => void
 }) {
+  const groupRef = useRef<Group>(null)
+  const scale = compact ? 1.02 : 0.86
+
   return (
-    <Canvas dpr={[1, 1.5]} camera={{ position: view.cam, fov: 38 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}>
-      <color attach="background" args={['#05070a']} />
-      <ambientLight intensity={0.55} />
-      <directionalLight position={[3, 4, 2]} intensity={1.45} />
-      <directionalLight position={[-3, 1, -2]} intensity={0.5} color="#7ec8ef" />
-      <CameraRig view={view} explore={explore} />
-      <Rig view={view} explore={explore} autoRotate={autoRotate} selected={selected} onSelect={onSelect} />
-      <ContactShadows position={[0, -0.85, 0]} opacity={0.4} scale={8} blur={2.4} />
-      {explore ? <OrbitControls enablePan={false} minDistance={2.1} maxDistance={5} /> : null}
+    <Canvas
+      dpr={compact ? [1, 1.25] : [1, 1.6]}
+      camera={{ position: view.cam, fov: compact ? 38 : 34, near: 0.1, far: 40 }}
+      gl={{ antialias: true, alpha: false, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping }}
+      onCreated={({ gl }) => {
+        gl.toneMapping = ACESFilmicToneMapping
+        gl.toneMappingExposure = 1.05
+        gl.transmissionResolutionScale = compact ? 0.5 : 0.75
+      }}
+    >
+      <Studio />
+      <CameraRig view={view} explore={explore} compact={compact} />
+      <Rig
+        view={view}
+        explore={explore}
+        autoRotate={autoRotate}
+        selected={selected}
+        onSelect={onSelect}
+        scale={scale}
+        groupRef={groupRef}
+      />
+      {!explore ? <CalloutProjector callouts={view.callouts} group={groupRef} onProject={onProject} /> : null}
+      <ContactShadows position={[0, -0.72, 0]} opacity={0.45} scale={9} blur={2.6} far={2.4} />
+      {explore ? <OrbitControls enablePan={false} minDistance={2.2} maxDistance={5.4} target={[0, 0, 0.2]} /> : null}
     </Canvas>
   )
 }
