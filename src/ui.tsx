@@ -3,6 +3,17 @@ import { ChevronLeft, ChevronRight, User } from 'lucide-react'
 import { go } from './nav'
 import type { Route } from './types'
 
+export function ToastHost({ items }: { items: { id: string; text: string }[] }) {
+  if (!items.length) return null
+  return (
+    <div className="toast-host" aria-live="polite">
+      {items.map((item) => (
+        <div className="toast" key={item.id}>{item.text}</div>
+      ))}
+    </div>
+  )
+}
+
 export function FooterNote() {
   return (
     <p className="footer-note">

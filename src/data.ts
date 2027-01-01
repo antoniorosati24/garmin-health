@@ -422,6 +422,54 @@ export const weekPlan = [
   { day: 'Wed', title: 'Easy + strides', detail: '45 min', status: 'Ultra' },
 ]
 
+export const glassesFeatures = [
+  {
+    id: 'hud',
+    title: 'Heads-up display',
+    body: 'Live heart rate, pace, power and Body Battery sit in the lens so the wearer never looks down.',
+  },
+  {
+    id: 'alerts',
+    title: 'Fatigue and hydration',
+    body: 'Cadence drop, rising heart rate or a long gap without a drink trigger a quiet lens alert. These are performance cues, not medical alarms.',
+  },
+  {
+    id: 'nav',
+    title: 'Turn-by-turn',
+    body: 'Route arrows and distance to the next turn stay in the lower lens during a run or ride.',
+  },
+  {
+    id: 'voice',
+    title: 'AI voice coach',
+    body: 'Open-ear speakers deliver Coach cues without blocking traffic or conversation.',
+  },
+  {
+    id: 'camera',
+    title: 'Form camera',
+    body: 'A forward camera can capture a short form clip. Recording is optional and marked by an LED.',
+  },
+  {
+    id: 'sensors',
+    title: 'Temple sensors',
+    body: 'Biometric sensors in the temples add heart-rate context when the watch fit is loose.',
+  },
+  {
+    id: 'battery',
+    title: 'Battery and solar',
+    body: 'Multi-day battery with solar lens charging for long outdoor sessions.',
+  },
+  {
+    id: 'sync',
+    title: 'Hub sync',
+    body: 'Sessions sync with the watch, earbuds and Garmin Health. Coach and Care read the same aggregates.',
+  },
+  {
+    id: 'privacy',
+    title: 'On-device privacy',
+    body: 'Processing stays on the glasses. An LED lights when the camera is recording. Nothing is shared unless User allows it.',
+  },
+]
+
 export const carePlan = {
   name: 'Garmin Health Care',
   price: '€29',

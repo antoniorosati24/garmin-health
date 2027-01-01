@@ -11,7 +11,7 @@ export function PrivacyScreen() {
   const active = recipients.filter((recipient) => state.consents[recipient.id].on).length
 
   return (
-    <div className="screen">
+    <div className="screen" data-tour="privacy">
       <div className="topbar">
         <div>
           <p className="eyebrow">Privacy and sharing</p>
