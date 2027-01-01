@@ -782,11 +782,12 @@ textarea.field { min-height: 88px; resize: vertical; }
   left: 14px;
   bottom: 10px;
   margin: 0;
-  z-index: 2;
+  z-index: 5;
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #9fd4f2;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
 }
 .callout-layer {
   position: absolute;
@@ -796,8 +797,99 @@ textarea.field { min-height: 88px; resize: vertical; }
   pointer-events: none;
   z-index: 2;
 }
-.callout-layer polyline { fill: none; stroke: rgba(186, 226, 245, 0.9); stroke-width: 1.2; }
+.callout-layer polyline {
+  fill: none;
+  stroke: rgba(186, 226, 245, 0.9);
+  stroke-width: 1.2;
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: callout-draw 720ms ease forwards;
+}
 .callout-layer circle { fill: #4db3e6; }
+@keyframes callout-draw { to { stroke-dashoffset: 0; } }
+.photo-pane {
+  background: #000;
+  pointer-events: none;
+  touch-action: pan-y;
+}
+.photo-stage,
+.photo-frame {
+  position: absolute;
+  inset: 0;
+}
+.photo-stage {
+  transform-origin: center center;
+  will-change: transform;
+}
+.photo-frame { overflow: hidden; }
+.photo-frame picture,
+.photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.photo-pane.is-cover .photo-frame img { object-fit: cover; }
+.photo-live-hud {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #040c16;
+  border: 1px solid rgba(126, 220, 255, 0.55);
+  color: #e7fbff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 12px rgba(80, 200, 255, 0.85);
+  pointer-events: none;
+  box-sizing: border-box;
+  box-shadow: 0 0 24px rgba(40, 160, 220, 0.18);
+}
+.photo-live-hud .hud-hr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(20px, 4.8vw, 34px);
+  line-height: 1;
+}
+.photo-live-hud .hud-hr i {
+  font-style: normal;
+  color: #7fe7ff;
+  font-size: 0.78em;
+}
+.photo-live-hud span:last-child { font-size: clamp(14px, 3.2vw, 22px); color: #b9f3ff; }
+.callout-label.is-dense { width: min(132px, 42%); padding: 4px 6px; }
+.story-shell.is-bleed {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.story-shell.is-bleed .photo-pane {
+  position: absolute;
+  inset: 0;
+}
+@media (max-width: 979px) {
+  .story-shell.is-bleed .photo-pane:not(.is-cover) .photo-frame img {
+    transform: scale(1.18);
+    transform-origin: center 46%;
+  }
+}
+.story-shell.is-bleed .story-copy-pane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  border: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55) 28%, rgba(0, 0, 0, 0.92) 72%);
+  padding: 56px 18px 20px;
+}
+.story-shell.is-bleed .story-progress { top: 12px; bottom: auto; }
 .callout-labels { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .callout-label {
   position: absolute;
@@ -810,7 +902,7 @@ textarea.field { min-height: 88px; resize: vertical; }
   backdrop-filter: blur(10px);
 }
 .callout-label.left { left: 8px; }
-.callout-label.right { right: 10px; left: auto; text-align: right; }
+.callout-label.right { right: 14px; left: auto; text-align: right; }
 .callout-label strong { display: block; font-size: 11px; }
 .callout-label span { display: block; color: #c5d5de; font-size: 10px; line-height: 1.3; }
 .glasses-actions {
@@ -1013,7 +1105,15 @@ textarea.field { min-height: 88px; resize: vertical; }
   }
   .story-copy h1 { font-size: clamp(42px, 4.4vw, 72px); }
   .story-copy p { font-size: 18px; }
+  .story-shell.is-bleed .story-copy-pane {
+    order: 0;
+    align-items: flex-end;
+    padding: 72px 48px 42px;
+  }
+  .story-shell.is-bleed .story-copy h1 { font-size: clamp(56px, 6vw, 96px); }
+  .story-shell.is-bleed .story-copy { max-width: 42rem; }
   .story-spacer { height: 88svh; }
+  .photo-callout-labels .callout-label { width: min(196px, 30%); }
   .highlight-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .product-block, .coming-soon-close, .glasses-actions, .glasses-screen .footer-note {
     padding-left: 36px;
@@ -1030,5 +1130,7 @@ textarea.field { min-height: 88px; resize: vertical; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen, .sheet, .bubble.typing i { animation: none; }
+  .screen, .sheet, .bubble.typing i, .callout-layer polyline { animation: none; }
+  .callout-layer polyline { stroke-dashoffset: 0; }
+  .photo-stage { transform: none !important; }
 }

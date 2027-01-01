@@ -1,6 +1,8 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { glassesFeatures } from '../data'
-import type { ProjectedCallout, ProjectedHotspot } from '../glasses/GlassesCanvas'
+import type { ProjectedHotspot } from '../glasses/GlassesCanvas'
+import { PhotoStory } from '../glasses/PhotoStory'
+import { photoChapters } from '../glasses/photos'
 import { storyViews } from '../glasses/story'
 import { useStore } from '../state'
 import { FooterNote } from '../ui'
@@ -61,49 +63,16 @@ function HudSim({ mode }: { mode: HudMode }) {
   )
 }
 
-function shownCallouts(items: ProjectedCallout[], compact: boolean) {
-  const visible = items.filter((item) => item.visible)
-  if (!compact) return visible
-  const picked: ProjectedCallout[] = []
-  for (const side of ['left', 'right'] as const) {
-    const match = visible.find((item) => item.side === side)
-    if (match) picked.push(match)
-  }
-  return picked
-}
-
-function Callouts({ items, width, height }: { items: ProjectedCallout[]; width: number; height: number }) {
-  if (!width || !height) return null
-  return (
-    <svg className="callout-layer" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      {items.map((item) => {
-        const labelX = item.side === 'left' ? 22 : width - 22
-        const sameSide = items.filter((entry) => entry.side === item.side)
-        const order = sameSide.findIndex((entry) => entry.label === item.label)
-        const labelY = 58 + order * 50
-        const elbowX = item.side === 'left' ? Math.min(item.x - 16, width * 0.3) : Math.max(item.x + 16, width * 0.7)
-        return (
-          <g key={item.label}>
-            <polyline points={`${labelX},${labelY} ${elbowX},${labelY} ${item.x},${item.y}`} />
-            <circle cx={item.x} cy={item.y} r="3.2" />
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
 export function GlassesScreen() {
   const { syncSource, syncingId, toast } = useStore()
   const [selected, setSelected] = useState('hud')
   const [autoRotate, setAutoRotate] = useState(true)
   const [mode, setMode] = useState<HudMode>('run')
   const [step, setStep] = useState(0)
+  const [progress, setProgress] = useState(0)
   const [explore, setExplore] = useState(false)
   const [compact, setCompact] = useState(() => window.innerWidth < 980)
-  const [projected, setProjected] = useState<ProjectedCallout[]>([])
   const [hotspots, setHotspots] = useState<ProjectedHotspot[]>([])
-  const [pane, setPane] = useState({ width: 0, height: 0 })
   const [stageVisible, setStageVisible] = useState(true)
   const [modelReady, setModelReady] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
@@ -111,11 +80,8 @@ export function GlassesScreen() {
   const can3d = useMemo(() => webglAvailable(), [])
   const feature = glassesFeatures.find((item) => item.id === selected) ?? glassesFeatures[0]
   const markReady = useCallback(() => setModelReady(true), [])
-  const view = storyViews[Math.min(step, storyViews.length - 1)]
-  const callouts = shownCallouts(
-    projected.filter((item) => view.callouts.some((callout) => callout.label === item.label)),
-    compact,
-  )
+  const chapter = photoChapters[Math.min(step, photoChapters.length - 1)]
+  const view = storyViews[0]
 
   useEffect(() => {
     const onResize = () => setCompact(window.innerWidth < 980)
@@ -125,17 +91,7 @@ export function GlassesScreen() {
 
   useEffect(() => {
     const node = canvasPane.current
-    if (!node) return
-    const update = () => setPane({ width: node.clientWidth, height: node.clientHeight })
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [explore])
-
-  useEffect(() => {
-    const node = canvasPane.current
-    if (!node) return
+    if (!node || !explore) return
     const observer = new IntersectionObserver(
       ([entry]) => setStageVisible(entry.isIntersecting && entry.intersectionRatio > 0.08),
       { threshold: [0, 0.08, 0.2] },
@@ -160,7 +116,16 @@ export function GlassesScreen() {
           const top = node.getBoundingClientRect().top - rootTop + el.scrollTop
           if (top <= marker) next = index
         })
-        setStep((current) => (current === next ? current : next))
+        const current = nodes[next]
+        const following = nodes[next + 1]
+        let amount = 0
+        if (current && following) {
+          const start = current.getBoundingClientRect().top - rootTop + el.scrollTop
+          const end = following.getBoundingClientRect().top - rootTop + el.scrollTop
+          amount = Math.min(1, Math.max(0, (marker - start) / Math.max(1, end - start)))
+        }
+        setStep((value) => (value === next ? value : next))
+        setProgress(amount)
       })
     }
     el.addEventListener('scroll', onScroll, { passive: true })
@@ -182,12 +147,12 @@ export function GlassesScreen() {
       <Suspense fallback={<div className="glasses-fallback skeleton">Loading sport shield…</div>}>
         <GlassesCanvas
           view={view}
-          explore={explore}
+          explore
           autoRotate={autoRotate}
           selected={selected}
           compact={compact}
           active={stageVisible}
-          onProject={setProjected}
+          onProject={() => undefined}
           onHotspots={setHotspots}
           onReady={markReady}
         />
@@ -197,7 +162,7 @@ export function GlassesScreen() {
 
   const openExplore = () => {
     setExplore(true)
-    setProjected([])
+    setModelReady(false)
     scroller.current?.scrollTo({ top: 0 })
   }
 
@@ -205,36 +170,18 @@ export function GlassesScreen() {
     <div className="screen glasses-screen" ref={scroller}>
       {!explore ? (
         <section className="product-story">
-          <div className="story-shell" data-tour="glasses-stage">
-            <div className={`story-canvas-pane ${explore ? 'is-explore' : 'is-story'}`} ref={canvasPane}>
-              {stage}
-              {modelReady ? null : <div className="glasses-fallback skeleton model-loader">Loading sport shield…</div>}
-              <Callouts items={callouts} width={pane.width} height={pane.height} />
-              <div className="callout-labels">
-                {callouts.map((item) => {
-                  const sameSide = callouts.filter((entry) => entry.side === item.side)
-                  const order = sameSide.findIndex((entry) => entry.label === item.label)
-                  const top = 46 + order * (compact ? 50 : 56)
-                  return (
-                    <div className={`callout-label ${item.side}`} key={item.label} style={{ top: `${top}px` }}>
-                      <strong>{item.label}</strong>
-                      <span>{item.detail}</span>
-                    </div>
-                  )
-                })}
-              </div>
-              <p className="story-progress">{String(step + 1).padStart(2, '0')} / {String(storyViews.length).padStart(2, '0')}</p>
-            </div>
+          <div className={`story-shell photo-shell${chapter.bleed ? ' is-bleed' : ''}`} data-tour="glasses-stage">
+            <PhotoStory step={step} progress={progress} compact={compact} />
             <div className="story-copy-pane">
-              <div className="story-copy" key={view.id}>
-                {view.id === 'hero' ? <span className="soon-badge">Coming soon</span> : <p className="eyebrow">{view.kicker}</p>}
-                <h1>{view.title}</h1>
-                <p>{view.body}</p>
+              <div className="story-copy" key={chapter.id}>
+                {chapter.id === 'hero' ? <span className="soon-badge">Coming soon</span> : <p className="eyebrow">{chapter.kicker}</p>}
+                <h1>{chapter.title}</h1>
+                <p>{chapter.body}</p>
               </div>
             </div>
           </div>
           <div className="story-track" aria-hidden="true">
-            {storyViews.map((item) => (
+            {photoChapters.map((item) => (
               <div className="story-spacer" data-story={item.id} key={item.id} />
             ))}
             <div className="story-spacer story-spacer-end" aria-hidden="true" />
