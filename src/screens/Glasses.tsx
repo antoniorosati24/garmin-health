@@ -1,8 +1,10 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { glassesFeatures } from '../data'
+import type { ProjectedCallout } from '../glasses/GlassesCanvas'
 import { storyViews } from '../glasses/story'
 import { useStore } from '../state'
-import { FooterNote, Section } from '../ui'
+import { FooterNote } from '../ui'
 
 const GlassesCanvas = lazy(() => import('../glasses/GlassesCanvas'))
 
@@ -60,42 +62,85 @@ function HudSim({ mode }: { mode: HudMode }) {
   )
 }
 
-function Callouts({ step }: { step: number }) {
-  const view = storyViews[step]
+function Callouts({ items, width, height }: { items: ProjectedCallout[]; width: number; height: number }) {
+  if (!width || !height) return null
   return (
-    <svg className="callout-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      {view.callouts.map((callout) => (
-        <g key={callout.label}>
-          <line x1={callout.x + 8} y1={callout.y + 4} x2={callout.tx} y2={callout.ty} />
-          <circle cx={callout.tx} cy={callout.ty} r="0.8" />
-        </g>
-      ))}
+    <svg className="callout-layer" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      {items.filter((item) => item.visible).map((item) => {
+        const labelX = item.side === 'left' ? 18 : width - 18
+        const sameSide = items.filter((entry) => entry.visible && entry.side === item.side)
+        const order = sameSide.findIndex((entry) => entry.label === item.label)
+        const labelY = 28 + order * 58
+        const elbowX = item.side === 'left' ? Math.min(item.x - 18, width * 0.28) : Math.max(item.x + 18, width * 0.72)
+        return (
+          <g key={item.label}>
+            <polyline points={`${labelX},${labelY} ${elbowX},${labelY} ${item.x},${item.y}`} />
+            <circle cx={item.x} cy={item.y} r="3.2" />
+          </g>
+        )
+      })}
     </svg>
   )
 }
 
+function LiveHud() {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((value) => value + 1), 800)
+    return () => window.clearInterval(id)
+  }, [])
+  return (
+    <div className="lens-hud-overlay" aria-hidden="true">
+      <span>HR {146 + (tick % 5)}</span>
+      <span>5:{40 + (tick % 7)} /km</span>
+      <span>BB {62 + (tick % 3)}</span>
+    </div>
+  )
+}
+
 export function GlassesScreen() {
-  const { state, syncSource, syncingId, toast } = useStore()
-  const live = state.sources.find((item) => item.id === 'glasses')
+  const { syncSource, syncingId, toast } = useStore()
   const [selected, setSelected] = useState('hud')
   const [autoRotate, setAutoRotate] = useState(true)
   const [mode, setMode] = useState<HudMode>('run')
   const [step, setStep] = useState(0)
   const [explore, setExplore] = useState(false)
+  const [compact, setCompact] = useState(() => window.innerWidth < 980)
+  const [projected, setProjected] = useState<ProjectedCallout[]>([])
+  const [pane, setPane] = useState({ width: 0, height: 0 })
   const scroller = useRef<HTMLDivElement>(null)
+  const canvasPane = useRef<HTMLDivElement>(null)
   const can3d = useMemo(() => webglAvailable(), [])
   const feature = glassesFeatures.find((item) => item.id === selected) ?? glassesFeatures[0]
   const view = storyViews[Math.min(step, storyViews.length - 1)]
+
+  useEffect(() => {
+    const onResize = () => setCompact(window.innerWidth < 980)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  useEffect(() => {
+    const node = canvasPane.current
+    if (!node) return
+    const update = () => setPane({ width: node.clientWidth, height: node.clientHeight })
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [explore])
 
   useEffect(() => {
     const el = scroller.current
     if (!el || explore) return
     const onScroll = () => {
       const nodes = [...el.querySelectorAll<HTMLElement>('[data-story]')]
-      const mid = el.scrollTop + el.clientHeight * 0.38
+      const marker = el.scrollTop + el.clientHeight * 0.42
+      const rootTop = el.getBoundingClientRect().top
       let next = 0
       nodes.forEach((node, index) => {
-        if (node.offsetTop <= mid) next = index
+        const top = node.getBoundingClientRect().top - rootTop + el.scrollTop
+        if (top <= marker) next = index
       })
       setStep(next)
     }
@@ -113,61 +158,90 @@ export function GlassesScreen() {
   const stage = can3d ? (
     <CanvasGuard fallback={fallback}>
       <Suspense fallback={<div className="glasses-fallback skeleton">Loading glasses…</div>}>
-        <GlassesCanvas view={view} explore={explore} autoRotate={autoRotate} selected={selected} onSelect={setSelected} />
+        <GlassesCanvas
+          view={view}
+          explore={explore}
+          autoRotate={autoRotate}
+          selected={selected}
+          onSelect={setSelected}
+          compact={compact}
+          onProject={setProjected}
+        />
       </Suspense>
     </CanvasGuard>
   ) : fallback
 
+  const openExplore = () => {
+    setExplore(true)
+    setProjected([])
+    scroller.current?.scrollTo({ top: 0 })
+    toast('Explore freely')
+  }
+
   return (
     <div className="screen glasses-screen" ref={scroller}>
-      <div className="topbar">
-        <div>
-          <p className="eyebrow">AI Glasses</p>
-          <h1>Your body, in sight</h1>
-          <p className="sub">Scroll the story. The model stays pinned and the camera moves with each chapter.</p>
-        </div>
-        <span className={`badge ${live?.connected ? 'good' : 'off'}`}>{live?.connected ? 'Live' : 'Offline'}</span>
-      </div>
-
       {!explore ? (
-        <>
-          <section className="story-pin" data-tour="glasses-stage">
-            {stage}
-            <Callouts step={step} />
-            <div className="callout-labels">
-              {view.callouts.map((callout) => (
-                <div className="callout-label" key={callout.label} style={{ left: `${callout.x}%`, top: `${callout.y}%` }}>
-                  <strong>{callout.label}</strong>
-                  <span>{callout.detail}</span>
-                </div>
-              ))}
-            </div>
-            <p className="story-progress">{view.kicker}</p>
-            {view.hud ? (
-              <div className="lens-hud-overlay" aria-hidden="true">
-                <span>HR 148</span>
-                <span>5:42 /km</span>
-                <span>BB 64</span>
+        <section className="product-story">
+          <div className="story-shell" data-tour="glasses-stage">
+            <div className="story-canvas-pane" ref={canvasPane}>
+              {stage}
+              <Callouts items={projected} width={pane.width} height={pane.height} />
+              <div className="callout-labels">
+                {projected.filter((item) => item.visible).map((item, _index, list) => {
+                  const sameSide = list.filter((entry) => entry.side === item.side)
+                  const order = sameSide.findIndex((entry) => entry.label === item.label)
+                  const top = 16 + order * 58
+                  return (
+                    <div className={`callout-label ${item.side}`} key={item.label} style={{ top: `${Math.min(pane.height - 64, top)}px` }}>
+                      <strong>{item.label}</strong>
+                      <span>{item.detail}</span>
+                    </div>
+                  )
+                })}
               </div>
-            ) : null}
-          </section>
-
-          {storyViews.map((item) => (
-            <article className="story-step" data-story={item.id} key={item.id}>
-              <p className="eyebrow">{item.kicker}</p>
-              <h2>{item.title}</h2>
-              <p className="sub">{item.body}</p>
-            </article>
-          ))}
-        </>
+              {view.hud ? <LiveHud /> : null}
+              <p className="story-progress">{String(step + 1).padStart(2, '0')} / {String(storyViews.length).padStart(2, '0')}</p>
+            </div>
+            <div className="story-copy-pane">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={view.id}
+                  className="story-copy"
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.35 }}
+                >
+                  {view.id === 'hero' ? <span className="soon-badge">Coming soon</span> : <p className="eyebrow">{view.kicker}</p>}
+                  <h1>{view.title}</h1>
+                  <p>{view.body}</p>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+          <div className="story-track" aria-hidden="true">
+            {storyViews.map((item) => (
+              <div className="story-spacer" data-story={item.id} key={item.id} />
+            ))}
+          </div>
+        </section>
       ) : (
-        <section className="glasses-stage" data-tour="glasses-stage">
-          {stage}
+        <section className="explore-stage" data-tour="glasses-stage">
+          <div className="explore-copy">
+            <span className="soon-badge">Coming soon</span>
+            <h1>Explore freely</h1>
+            <p>Drag to orbit, pinch or scroll to zoom, and tap a hotspot.</p>
+          </div>
+          <div className="story-canvas-pane explore-canvas" ref={canvasPane}>{stage}</div>
+          <article className="explore-feature">
+            <h2>{feature.title}</h2>
+            <p>{feature.body}</p>
+          </article>
         </section>
       )}
 
-      <div className="btn-row" style={{ marginTop: 10 }}>
-        <button className={`btn ${explore ? '' : 'secondary'}`} type="button" onClick={() => setExplore((value) => !value)}>
+      <div className="glasses-actions">
+        <button className="btn" type="button" onClick={() => (explore ? setExplore(false) : openExplore())}>
           {explore ? 'Back to story' : 'Explore freely'}
         </button>
         {explore ? (
@@ -180,46 +254,69 @@ export function GlassesScreen() {
         </button>
       </div>
 
-      {explore ? (
-        <>
-          <Section title={feature.title} />
-          <article className="card">
-            <p className="sub" style={{ marginTop: 0 }}>{feature.body}</p>
-          </article>
-        </>
-      ) : null}
+      <section className="product-block">
+        <p className="eyebrow">See through the lens</p>
+        <h2>The session, in view.</h2>
+        <p className="product-lead">Switch the HUD the way a wearer would during a run, a ride, a fatigue cue or a turn.</p>
+        <div className="chips" style={{ margin: '18px 0 14px' }}>
+          {([
+            ['run', 'Run'],
+            ['bike', 'Bike'],
+            ['alert', 'Health alert'],
+            ['nav', 'Navigation'],
+          ] as const).map(([id, label]) => (
+            <button key={id} className={`chip ${mode === id ? 'on' : ''}`} type="button" onClick={() => { setMode(id); toast(`${label} HUD mode`) }}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <HudSim mode={mode} />
+      </section>
 
-      <Section title="See through the lenses" />
-      <div className="chips" style={{ marginBottom: 10 }}>
-        {([
-          ['run', 'Run'],
-          ['bike', 'Bike'],
-          ['alert', 'Health alert'],
-          ['nav', 'Navigation'],
-        ] as const).map(([id, label]) => (
-          <button key={id} className={`chip ${mode === id ? 'on' : ''}`} type="button" onClick={() => { setMode(id); toast(`${label} HUD mode`) }}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <HudSim mode={mode} />
+      <section className="product-block">
+        <p className="eyebrow">Highlights</p>
+        <h2>Built around the lens.</h2>
+        <div className="highlight-grid">
+          {glassesFeatures.map((item) => (
+            <button
+              key={item.id}
+              className={`highlight-tile ${selected === item.id ? 'current' : ''}`}
+              type="button"
+              onClick={() => {
+                setSelected(item.id)
+                toast(item.title)
+              }}
+            >
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+            </button>
+          ))}
+        </div>
+      </section>
 
-      <Section title="Feature cards" />
-      <div className="grid-2">
-        {glassesFeatures.map((item) => (
-          <button key={item.id} className={`card feature-card ${selected === item.id ? 'current' : ''}`} type="button" onClick={() => setSelected(item.id)}>
-            <h3>{item.title}</h3>
-            <p className="small">{item.body}</p>
-          </button>
-        ))}
-      </div>
+      <section className="product-block specs-block">
+        <p className="eyebrow">Tech specs</p>
+        <h2>Concept hardware.</h2>
+        <dl className="spec-list">
+          <div><dt>Display</dt><dd>Micro-LED waveguide HUD in the sport shield</dd></div>
+          <div><dt>Lens</dt><dd>Iridescent photochromic shield with anti-fog and impact layers</dd></div>
+          <div><dt>Power</dt><dd>Temple battery with solar charging layer</dd></div>
+          <div><dt>Audio</dt><dd>Open-ear speaker grilles in both temples</dd></div>
+          <div><dt>Sensors</dt><dd>Temple windows for heart-rate context</dd></div>
+          <div><dt>Camera</dt><dd>Bridge camera with a visible privacy LED</dd></div>
+          <div><dt>Privacy</dt><dd>On-device processing. Share only if User allows it.</dd></div>
+        </dl>
+      </section>
 
-      <Section title="How the glasses feed the hub" />
-      <article className="card">
-        <p className="sub" style={{ marginTop: 0 }}>
-          During a session the lenses show live metrics. After the session, aggregates sync to Garmin Health. Coach reads readiness and load. Care sees only what User allowed. Raw camera clips stay on the device unless a share is explicit.
-        </p>
-      </article>
+      <section className="coming-soon-close">
+        <span className="soon-badge">Coming soon</span>
+        <h2>Garmin AI Glasses</h2>
+        <p>A student concept for the Garmin Health hub. Not available to buy.</p>
+        <button className="btn" type="button" onClick={() => toast('We’ll keep this concept on the demo hub.')}>
+          Keep me posted
+        </button>
+      </section>
+
       <FooterNote />
     </div>
   )
