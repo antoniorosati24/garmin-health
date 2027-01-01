@@ -600,9 +600,11 @@ textarea.field { min-height: 88px; resize: vertical; }
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 8px 12px 0;
+  padding: 8px 14px 0;
+  max-width: 100%;
+  overflow: hidden;
 }
-.app-toolbar .btn { padding: 8px 10px; font-size: 12px; }
+.app-toolbar .btn { padding: 8px 10px; font-size: 12px; flex: 0 0 auto; }
 
 .side-nav { display: none; }
 
@@ -698,32 +700,42 @@ textarea.field { min-height: 88px; resize: vertical; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 
 .glasses-screen {
+  height: 100%;
   padding: 0 0 calc(var(--nav) + env(safe-area-inset-bottom));
   background: #000;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 .product-story { position: relative; }
 .story-shell {
   position: sticky;
   top: 0;
   z-index: 2;
-  height: calc(100dvh - 52px - var(--nav) - env(safe-area-inset-bottom));
+  height: calc(100svh - 46px - var(--nav) - env(safe-area-inset-bottom));
   display: grid;
-  grid-template-rows: minmax(240px, 52%) minmax(0, 1fr);
+  grid-template-rows: minmax(300px, 58%) minmax(0, 1fr);
   background: #000;
   overflow: hidden;
+  touch-action: pan-y;
 }
 .story-canvas-pane {
   position: relative;
   min-height: 0;
-  background: #000;
+  background: #07090e;
   overflow: hidden;
 }
 .story-canvas-pane canvas { width: 100% !important; height: 100% !important; display: block; }
+.story-canvas-pane.is-story,
+.story-canvas-pane.is-story canvas { pointer-events: none; touch-action: pan-y; }
+.story-canvas-pane.is-explore,
+.story-canvas-pane.is-explore canvas { pointer-events: auto; touch-action: none; }
 .story-copy-pane {
   position: relative;
   z-index: 3;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   padding: 16px 18px 18px;
   background: #000;
   border-top: 1px solid rgba(255,255,255,0.08);
@@ -747,7 +759,8 @@ textarea.field { min-height: 88px; resize: vertical; }
   color: #f5f5f5;
 }
 .story-track { position: relative; z-index: 1; }
-.story-spacer { height: 78vh; }
+.story-spacer { height: 78svh; }
+.story-spacer-end { height: 42svh; }
 .glasses-fallback {
   height: 100%;
   display: grid;
@@ -755,6 +768,12 @@ textarea.field { min-height: 88px; resize: vertical; }
   padding: 20px;
   color: var(--muted);
   text-align: center;
+}
+.model-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #07090e;
 }
 .skeleton { animation: pulse 1.2s ease infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
@@ -791,7 +810,7 @@ textarea.field { min-height: 88px; resize: vertical; }
   backdrop-filter: blur(10px);
 }
 .callout-label.left { left: 8px; }
-.callout-label.right { right: 16px; left: auto; text-align: right; }
+.callout-label.right { right: 10px; left: auto; text-align: right; }
 .callout-label strong { display: block; font-size: 11px; }
 .callout-label span { display: block; color: #c5d5de; font-size: 10px; line-height: 1.3; }
 .glasses-actions {
@@ -847,10 +866,11 @@ textarea.field { min-height: 88px; resize: vertical; }
 }
 .coming-soon-close p { color: #c8c8c8; margin: 0 auto 18px; max-width: 28rem; }
 .explore-stage { padding: 16px 16px 8px; }
-.explore-copy h1 { font-size: clamp(32px, 7vw, 56px); letter-spacing: -0.04em; margin: 8px 0; }
+.explore-copy .soon-badge { display: inline-flex; margin-bottom: 10px; }
+.explore-copy h1 { font-size: clamp(32px, 7vw, 56px); letter-spacing: -0.04em; line-height: 0.95; margin: 0 0 8px; }
 .explore-copy p, .explore-feature p { color: #c8c8c8; }
 .explore-canvas {
-  height: min(58vh, 560px);
+  height: min(58svh, 560px);
   margin-top: 12px;
   border-radius: 18px;
   overflow: hidden;
@@ -859,20 +879,24 @@ textarea.field { min-height: 88px; resize: vertical; }
 .explore-feature h2 { margin: 0 0 6px; font-size: 22px; }
 
 .hotspot {
+  position: absolute;
+  z-index: 4;
   width: 14px;
   height: 14px;
+  margin: 0;
   border-radius: 50%;
   border: 2px solid white;
   background: #007cc3;
   box-shadow: 0 0 0 6px rgba(0, 124, 195, 0.25);
   padding: 0;
+  transform: translate(-50%, -50%);
 }
 .hotspot.on { background: #3ddc84; }
 
 .lens-hud-overlay {
   position: absolute;
   left: 50%;
-  bottom: 28px;
+  bottom: 46px;
   z-index: 4;
   transform: translateX(-50%);
   display: flex;
@@ -975,7 +999,7 @@ textarea.field { min-height: 88px; resize: vertical; }
   .landing-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .glasses-screen { padding: 0 0 28px; }
   .story-shell {
-    height: 100dvh;
+    height: 100svh;
     grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
@@ -989,14 +1013,14 @@ textarea.field { min-height: 88px; resize: vertical; }
   }
   .story-copy h1 { font-size: clamp(42px, 4.4vw, 72px); }
   .story-copy p { font-size: 18px; }
-  .story-spacer { height: 88vh; }
+  .story-spacer { height: 88svh; }
   .highlight-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .product-block, .coming-soon-close, .glasses-actions, .glasses-screen .footer-note {
     padding-left: 36px;
     padding-right: 36px;
   }
   .explore-stage { padding: 28px 36px; }
-  .explore-canvas { height: min(68vh, 680px); }
+  .explore-canvas { height: min(68svh, 680px); }
   .toast-host { top: 18px; bottom: auto; }
 }
 

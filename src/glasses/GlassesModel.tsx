@@ -1,250 +1,228 @@
-import { useEffect, useMemo } from 'react'
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Group } from 'three'
+import { useGLTF } from '@react-three/drei'
+import { useLayoutEffect, useMemo } from 'react'
 import {
-  createBrowBar,
-  createFrameRim,
-  createNosePad,
-  createTempleArm,
-  createWrapShield,
-  grilleTexture,
-  shieldAnchor,
-  softTouchTexture,
-} from './geometry'
+  CanvasTexture,
+  Color,
+  DoubleSide,
+  Mesh,
+  MeshPhysicalMaterial,
+  SRGBColorSpace,
+  type Group,
+  type Object3D,
+} from 'three'
+
+const MODEL_URL = `${import.meta.env.BASE_URL}models/sport-shield.glb`
+useGLTF.setDecoderPath(`${import.meta.env.BASE_URL}draco/`)
 
 type ModelProps = {
   exploded: number
   stack: number
   tint: number
   hud: boolean
+  compact: boolean
 }
 
-function useCanvasTexture(factory: () => HTMLCanvasElement, repeat = 1) {
-  const texture = useMemo(() => {
-    const map = new CanvasTexture(factory())
-    map.wrapS = RepeatWrapping
-    map.wrapT = RepeatWrapping
-    map.repeat.set(repeat, repeat)
-    map.colorSpace = SRGBColorSpace
-    map.anisotropy = 4
-    return map
-  }, [factory, repeat])
-  useEffect(() => () => texture.dispose(), [texture])
+function lensMaterial(tint: number, glow: boolean, compact: boolean) {
+  const dark = tint > 0.45
+  return new MeshPhysicalMaterial({
+    color: new Color(dark ? '#3a2a1c' : '#163a86'),
+    roughness: 0.028,
+    metalness: 0.98,
+    transmission: compact ? 0 : dark ? 0.02 : 0.06,
+    thickness: 0.18,
+    ior: 1.52,
+    clearcoat: 1,
+    clearcoatRoughness: 0.018,
+    iridescence: 1,
+    iridescenceIOR: 1.42,
+    iridescenceThicknessRange: [180, 520],
+    attenuationColor: new Color(dark ? '#c9844a' : '#7a58ff'),
+    attenuationDistance: 0.38,
+    transparent: !compact,
+    opacity: 1,
+    envMapIntensity: 2.45,
+    emissive: new Color(dark ? '#3a2418' : glow ? '#1a4aa8' : '#143a86'),
+    emissiveIntensity: dark ? 0.14 : glow ? 0.22 : 0.12,
+    side: DoubleSide,
+  })
+}
+
+function paint(root: Object3D, tint: number, hud: boolean, compact: boolean) {
+  const frame = new MeshPhysicalMaterial({
+    color: '#101114',
+    roughness: 0.5,
+    metalness: 0.08,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.42,
+    sheen: 0.18,
+    sheenColor: new Color('#2a2c33'),
+    sheenRoughness: 0.7,
+    envMapIntensity: 0.82,
+  })
+  const rubber = new MeshPhysicalMaterial({
+    color: '#101012',
+    roughness: 0.9,
+    metalness: 0,
+    sheen: 0.2,
+    sheenColor: new Color('#2a2a2e'),
+  })
+  const metal = new MeshPhysicalMaterial({
+    color: '#6d737a',
+    metalness: 1,
+    roughness: 0.28,
+    clearcoat: 0.2,
+    envMapIntensity: 1.1,
+  })
+  const glass = new MeshPhysicalMaterial({
+    color: '#04060a',
+    roughness: 0.05,
+    metalness: 0.4,
+    clearcoat: 1,
+    transmission: compact ? 0 : 0.15,
+    thickness: 0.12,
+  })
+  const sensor = new MeshPhysicalMaterial({
+    color: '#071018',
+    roughness: 0.08,
+    metalness: 0.35,
+    clearcoat: 0.9,
+  })
+  const led = new MeshPhysicalMaterial({
+    color: '#3ddc84',
+    emissive: '#3ddc84',
+    emissiveIntensity: 1.8,
+    roughness: 0.28,
+  })
+  const contact = new MeshPhysicalMaterial({
+    color: '#d4b06a',
+    metalness: 1,
+    roughness: 0.18,
+  })
+  const lens = lensMaterial(tint, hud, compact)
+
+  root.traverse((node) => {
+    if (!(node instanceof Mesh)) return
+    const name = node.name
+    if (name === 'Shield') node.material = lens
+    else if (name.startsWith('Pad') || name.startsWith('Grip') || name.startsWith('Speaker') || name.startsWith('Vent')) node.material = rubber
+    else if (name.startsWith('Hinge')) node.material = metal
+    else if (name === 'CameraGlass') node.material = glass
+    else if (name.startsWith('Sensor')) node.material = sensor
+    else if (name === 'PrivacyLed') node.material = led
+    else if (name.startsWith('Contact')) node.material = contact
+    else node.material = frame
+    node.castShadow = false
+    node.receiveShadow = false
+  })
+}
+
+function find(root: Object3D, name: string) {
+  return root.getObjectByName(name)
+}
+
+function hudTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 160
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = 'rgba(4, 16, 28, 0.55)'
+    ctx.strokeStyle = 'rgba(126, 210, 255, 0.85)'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.roundRect(16, 28, 480, 104, 28)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#d7f6ff'
+    ctx.font = '700 42px Roboto, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('HR 147', 110, 96)
+    ctx.fillText('5:42', 256, 96)
+    ctx.fillText('BB 63', 400, 96)
+  }
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.needsUpdate = true
   return texture
 }
 
-function FrameMaterial({ map }: { map: CanvasTexture }) {
-  return (
-    <meshPhysicalMaterial
-      color="#101010"
-      roughness={0.72}
-      metalness={0.02}
-      clearcoat={0.12}
-      clearcoatRoughness={0.7}
-      sheen={0.35}
-      sheenColor="#242424"
-      sheenRoughness={0.85}
-      roughnessMap={map}
-      envMapIntensity={0.35}
-    />
-  )
-}
+export function GlassesModel({ exploded, stack, tint, hud, compact, onReady }: ModelProps & { onReady?: () => void }) {
+  const gltf = useGLTF(MODEL_URL, true)
+  const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene])
+  const hudMap = useMemo(() => hudTexture(), [])
 
-function MetalMaterial() {
-  return <meshPhysicalMaterial color="#c5ccd3" metalness={1} roughness={0.22} clearcoat={0.4} envMapIntensity={1.2} />
-}
+  useLayoutEffect(() => {
+    paint(scene, tint, hud, compact)
+    onReady?.()
+  }, [compact, hud, onReady, scene, tint])
 
-function LensMaterial({ tint, glow }: { tint: number; glow: boolean }) {
-  return (
-    <meshPhysicalMaterial
-      color={tint > 0.45 ? '#5a3a16' : '#49d7f2'}
-      roughness={0.06}
-      metalness={0.18}
-      transmission={Math.max(0.06, 0.42 - tint * 0.34)}
-      thickness={0.8}
-      ior={1.45}
-      clearcoat={1}
-      clearcoatRoughness={0.05}
-      iridescence={1}
-      iridescenceIOR={1.3}
-      iridescenceThicknessRange={[160, 700]}
-      attenuationColor={tint > 0.45 ? '#e0a24a' : '#7af0ff'}
-      attenuationDistance={1.2}
-      transparent
-      opacity={0.88}
-      envMapIntensity={1.6}
-      emissive={tint > 0.45 ? '#3a2710' : glow ? '#4ad4ff' : '#1aa0c4'}
-      emissiveIntensity={tint > 0.45 ? 0.08 : glow ? 0.55 : 0.32}
-      specularIntensity={1}
-      side={2}
-    />
-  )
-}
+  useLayoutEffect(() => {
+    const shield = find(scene, 'Shield')
+    const frame = find(scene, 'Frame')
+    const left = find(scene, 'TempleL')
+    const right = find(scene, 'TempleR')
+    const camera = find(scene, 'Camera')
+    const glass = find(scene, 'CameraGlass')
+    const led = find(scene, 'PrivacyLed')
+    if (shield) shield.position.z = exploded * 0.07
+    if (frame) frame.position.z = exploded * 0.016
+    if (left) left.position.x = -exploded * 0.058
+    if (right) right.position.x = exploded * 0.058
+    if (camera) camera.position.y = exploded * 0.016
+    if (glass) glass.position.y = exploded * 0.016
+    if (led) led.position.y = exploded * 0.016
+    if (shield) shield.visible = stack < 0.08
+    const ledMesh = find(scene, 'PrivacyLed')
+    const camMesh = find(scene, 'Camera')
+    const glassMesh = find(scene, 'CameraGlass')
+    if (ledMesh) ledMesh.scale.setScalar(1.25)
+    if (camMesh) camMesh.scale.setScalar(1.12)
+    if (glassMesh) glassMesh.scale.setScalar(1.12)
+  }, [exploded, scene, stack])
 
-function Temple({ side, exploded, frameMap }: { side: number; exploded: number; frameMap: CanvasTexture }) {
-  const arm = useMemo(() => createTempleArm(side), [side])
-  const grille = useCanvasTexture(grilleTexture)
-  useEffect(() => () => arm.geometry.dispose(), [arm])
-
-  const speaker = arm.curve.getPointAt(0.48)
-  const sensor = arm.curve.getPointAt(0.3)
-  const battery = arm.curve.getPointAt(0.74)
-  const tip = arm.curve.getPointAt(0.97)
-  const hinge = arm.curve.getPointAt(0.03)
-
-  return (
-    <group position={[side * exploded * 0.55, exploded * 0.04, -exploded * 0.35]}>
-      <mesh geometry={arm.geometry} castShadow>
-        <FrameMaterial map={frameMap} />
-      </mesh>
-      <mesh position={[hinge.x, hinge.y, hinge.z]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.028, 0.028, 0.07, 20]} />
-        <MetalMaterial />
-      </mesh>
-      <mesh position={[speaker.x + side * 0.05, speaker.y, speaker.z]} rotation={[0, side * 1.15, 0]}>
-        <planeGeometry args={[0.22, 0.07]} />
-        <meshPhysicalMaterial map={grille} roughness={0.7} metalness={0.1} />
-      </mesh>
-      <mesh position={[sensor.x - side * 0.01, sensor.y, sensor.z]} rotation={[0, side * 1.2, 0]}>
-        <boxGeometry args={[0.09, 0.045, 0.012]} />
-        <meshPhysicalMaterial color="#0b1c24" roughness={0.12} metalness={0.2} transmission={0.35} thickness={0.2} />
-      </mesh>
-      <mesh position={[battery.x, battery.y, battery.z]}>
-        <sphereGeometry args={[0.034, 16, 16]} />
-        <meshPhysicalMaterial color="#1a1a1a" roughness={0.4} metalness={0.3} />
-      </mesh>
-      <mesh position={[tip.x, tip.y - 0.01, tip.z]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.012, 0.012, 0.01, 16]} />
-        <meshPhysicalMaterial color="#d4b06a" metalness={1} roughness={0.18} />
-      </mesh>
-      <mesh position={[tip.x, tip.y + 0.025, tip.z + 0.01]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.012, 0.012, 0.01, 16]} />
-        <meshPhysicalMaterial color="#d4b06a" metalness={1} roughness={0.18} />
-      </mesh>
-      {side > 0 ? (
-        <mesh position={[speaker.x + 0.02, speaker.y + 0.07, speaker.z]}>
-          <cylinderGeometry args={[0.018, 0.018, 0.016, 18]} />
-          <MetalMaterial />
-        </mesh>
-      ) : null}
-    </group>
-  )
-}
-
-function LensStack({ amount, tint }: { amount: number; tint: number }) {
+  const shield = scene.getObjectByName('Shield')
   const layers = useMemo(
     () => [
-      { id: 'solar', inflate: 0.05, color: '#e0b84a', shift: 0.28 },
-      { id: 'photo', inflate: 0.03, color: '#6d6254', shift: 0.14 },
-      { id: 'hud', inflate: 0.012, color: '#4db3e6', shift: 0 },
-      { id: 'fog', inflate: -0.006, color: '#d7f3ff', shift: -0.14 },
-      { id: 'impact', inflate: -0.02, color: '#8ec8e4', shift: -0.28 },
+      { id: 'solar', color: '#c9a24a', shift: 0.03 },
+      { id: 'photo', color: '#6d7f98', shift: 0.015 },
+      { id: 'hud', color: '#3d7eb8', shift: 0 },
+      { id: 'fog', color: '#8ebfd4', shift: -0.015 },
+      { id: 'impact', color: '#1c3d66', shift: -0.03 },
     ],
     [],
   )
-  const geometries = useMemo(() => layers.map((layer) => createWrapShield(56, 22, layer.inflate)), [layers])
-  useEffect(() => () => geometries.forEach((geometry) => geometry.dispose()), [geometries])
 
   return (
     <group>
-      {layers.map((layer, index) => (
-        <mesh key={layer.id} geometry={geometries[index]} position={[0, 0, layer.shift * amount * 2.4]}>
-          <meshPhysicalMaterial
-            color={layer.color}
-            transparent
-            opacity={0.42}
-            roughness={0.08}
-            metalness={0.08}
-            transmission={layer.id === 'hud' ? 0.35 : 0.55}
-            thickness={0.3}
-            iridescence={layer.id === 'hud' || layer.id === 'solar' ? 1 : 0.25}
-            clearcoat={0.8}
-            side={2}
-            emissive={layer.color}
-            emissiveIntensity={layer.id === 'hud' ? 0.28 : 0.04}
-            attenuationDistance={0.8 - tint * 0.2}
-          />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
-export function GlassesModel({ exploded, stack, tint, hud }: ModelProps) {
-  const shield = useMemo(() => createWrapShield(), [])
-  const rim = useMemo(() => createFrameRim(), [])
-  const brow = useMemo(() => createBrowBar(), [])
-  const pad = useMemo(() => createNosePad(), [])
-  const frameMap = useCanvasTexture(softTouchTexture, 3)
-  const cameraSpot = shieldAnchor(0.62, 0.18, 0.05)
-  const ledSpot = shieldAnchor(0.38, 0.16, 0.05)
-
-  useEffect(
-    () => () => {
-      shield.dispose()
-      rim.dispose()
-      brow.dispose()
-      pad.dispose()
-    },
-    [brow, pad, rim, shield],
-  )
-
-  return (
-    <group>
-      <mesh geometry={rim} position={[0, exploded * 0.08, 0]}>
-        <FrameMaterial map={frameMap} />
-      </mesh>
-      <mesh geometry={brow}>
-        <FrameMaterial map={frameMap} />
-      </mesh>
-      {stack < 0.08 ? (
-        <mesh geometry={shield} position={[0, 0, exploded * 0.42]}>
-          <LensMaterial tint={tint} glow={hud} />
-        </mesh>
-      ) : (
-        <LensStack amount={stack} tint={tint} />
-      )}
+      <primitive object={scene} />
       {hud && stack < 0.08 ? (
-        <mesh geometry={shield} position={[0, 0, 0.012 + exploded * 0.42]} scale={0.985}>
-          <meshPhysicalMaterial
-            color="#7fe7ff"
-            transparent
-            opacity={0.16}
-            roughness={0.2}
-            transmission={0.4}
-            emissive="#4db3e6"
-            emissiveIntensity={0.55}
-            depthWrite={false}
-            side={2}
-          />
+        <mesh position={[0.012, 0.002, 0.092]} rotation={[0, 0.08, 0]}>
+          <planeGeometry args={[0.056, 0.017]} />
+          <meshBasicMaterial map={hudMap} transparent depthWrite={false} toneMapped={false} />
         </mesh>
       ) : null}
-
-      <mesh geometry={pad} position={[-0.1, -0.28, 0.78]} rotation={[0.8, 0.25, 0.15]}>
-        <meshPhysicalMaterial color="#2a2a2a" roughness={0.7} metalness={0} sheen={0.3} />
-      </mesh>
-      <mesh geometry={pad} position={[0.1, -0.28, 0.78]} rotation={[0.8, -0.25, -0.15]}>
-        <meshPhysicalMaterial color="#2a2a2a" roughness={0.7} metalness={0} sheen={0.3} />
-      </mesh>
-
-      <group position={[cameraSpot.x, cameraSpot.y + exploded * 0.28, cameraSpot.z + exploded * 0.2]}>
-        <mesh rotation={[Math.PI / 2.4, 0.3, 0]}>
-          <cylinderGeometry args={[0.038, 0.042, 0.03, 24]} />
-          <MetalMaterial />
-        </mesh>
-        <mesh position={[0.01, 0, 0.02]}>
-          <sphereGeometry args={[0.024, 24, 24]} />
-          <meshPhysicalMaterial color="#05080c" roughness={0.05} metalness={0.2} transmission={0.2} thickness={0.2} clearcoat={1} />
-        </mesh>
-      </group>
-      <mesh position={[ledSpot.x, ledSpot.y, ledSpot.z]}>
-        <sphereGeometry args={[0.012, 16, 16]} />
-        <meshPhysicalMaterial color="#3ddc84" emissive="#3ddc84" emissiveIntensity={1.1} roughness={0.3} />
-      </mesh>
-
-      <Temple side={-1} exploded={exploded} frameMap={frameMap} />
-      <Temple side={1} exploded={exploded} frameMap={frameMap} />
+      {stack >= 0.08 && shield instanceof Mesh
+        ? layers.map((layer) => (
+            <mesh key={layer.id} geometry={shield.geometry} position={[0, 0, layer.shift * stack]}>
+              <meshPhysicalMaterial
+                color={layer.color}
+                transparent
+                opacity={0.55}
+                roughness={0.06}
+                metalness={0.55}
+                iridescence={layer.id === 'hud' || layer.id === 'solar' ? 0.8 : 0.25}
+                clearcoat={0.9}
+                side={DoubleSide}
+                envMapIntensity={1.4}
+              />
+            </mesh>
+          ))
+        : null}
     </group>
   )
 }
+
+useGLTF.preload(MODEL_URL, true)
 
 export type GlassesGroup = Group

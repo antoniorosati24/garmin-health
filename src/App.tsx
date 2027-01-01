@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { Activity, Glasses, HeartPulse, MessageCircle, MoreHorizontal, Users } from 'lucide-react'
 import { parseHash, tabFor, go } from './nav'
 import { BriefingScreen, CareScreen } from './screens/Care'
@@ -157,18 +156,9 @@ function Shell() {
             <button type="button" onClick={() => go({ name: 'summary' })}>Patient app</button>
           </div>
         ) : null}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={routeKey}
-            className="screen-wrap"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
-          >
-            <Screen route={route} />
-          </motion.div>
-        </AnimatePresence>
+        <div key={routeKey} className="screen-wrap">
+          <Screen route={route} />
+        </div>
         {clinician ? null : (
           <nav className="nav" aria-label="Primary">
             {tabs.map((tab) => {

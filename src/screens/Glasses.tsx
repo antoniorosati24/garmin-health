@@ -1,7 +1,6 @@
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { glassesFeatures } from '../data'
-import type { ProjectedCallout } from '../glasses/GlassesCanvas'
+import type { ProjectedCallout, ProjectedHotspot } from '../glasses/GlassesCanvas'
 import { storyViews } from '../glasses/story'
 import { useStore } from '../state'
 import { FooterNote } from '../ui'
@@ -62,16 +61,27 @@ function HudSim({ mode }: { mode: HudMode }) {
   )
 }
 
+function shownCallouts(items: ProjectedCallout[], compact: boolean) {
+  const visible = items.filter((item) => item.visible)
+  if (!compact) return visible
+  const picked: ProjectedCallout[] = []
+  for (const side of ['left', 'right'] as const) {
+    const match = visible.find((item) => item.side === side)
+    if (match) picked.push(match)
+  }
+  return picked
+}
+
 function Callouts({ items, width, height }: { items: ProjectedCallout[]; width: number; height: number }) {
   if (!width || !height) return null
   return (
     <svg className="callout-layer" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      {items.filter((item) => item.visible).map((item) => {
-        const labelX = item.side === 'left' ? 18 : width - 18
-        const sameSide = items.filter((entry) => entry.visible && entry.side === item.side)
+      {items.map((item) => {
+        const labelX = item.side === 'left' ? 22 : width - 22
+        const sameSide = items.filter((entry) => entry.side === item.side)
         const order = sameSide.findIndex((entry) => entry.label === item.label)
-        const labelY = 28 + order * 58
-        const elbowX = item.side === 'left' ? Math.min(item.x - 18, width * 0.28) : Math.max(item.x + 18, width * 0.72)
+        const labelY = 58 + order * 50
+        const elbowX = item.side === 'left' ? Math.min(item.x - 16, width * 0.3) : Math.max(item.x + 16, width * 0.7)
         return (
           <g key={item.label}>
             <polyline points={`${labelX},${labelY} ${elbowX},${labelY} ${item.x},${item.y}`} />
@@ -80,21 +90,6 @@ function Callouts({ items, width, height }: { items: ProjectedCallout[]; width: 
         )
       })}
     </svg>
-  )
-}
-
-function LiveHud() {
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((value) => value + 1), 800)
-    return () => window.clearInterval(id)
-  }, [])
-  return (
-    <div className="lens-hud-overlay" aria-hidden="true">
-      <span>HR {146 + (tick % 5)}</span>
-      <span>5:{40 + (tick % 7)} /km</span>
-      <span>BB {62 + (tick % 3)}</span>
-    </div>
   )
 }
 
@@ -107,12 +102,20 @@ export function GlassesScreen() {
   const [explore, setExplore] = useState(false)
   const [compact, setCompact] = useState(() => window.innerWidth < 980)
   const [projected, setProjected] = useState<ProjectedCallout[]>([])
+  const [hotspots, setHotspots] = useState<ProjectedHotspot[]>([])
   const [pane, setPane] = useState({ width: 0, height: 0 })
+  const [stageVisible, setStageVisible] = useState(true)
+  const [modelReady, setModelReady] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const canvasPane = useRef<HTMLDivElement>(null)
   const can3d = useMemo(() => webglAvailable(), [])
   const feature = glassesFeatures.find((item) => item.id === selected) ?? glassesFeatures[0]
+  const markReady = useCallback(() => setModelReady(true), [])
   const view = storyViews[Math.min(step, storyViews.length - 1)]
+  const callouts = shownCallouts(
+    projected.filter((item) => view.callouts.some((callout) => callout.label === item.label)),
+    compact,
+  )
 
   useEffect(() => {
     const onResize = () => setCompact(window.innerWidth < 980)
@@ -131,22 +134,41 @@ export function GlassesScreen() {
   }, [explore])
 
   useEffect(() => {
+    const node = canvasPane.current
+    if (!node) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setStageVisible(entry.isIntersecting && entry.intersectionRatio > 0.08),
+      { threshold: [0, 0.08, 0.2] },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [explore])
+
+  useEffect(() => {
     const el = scroller.current
     if (!el || explore) return
+    let frame = 0
     const onScroll = () => {
-      const nodes = [...el.querySelectorAll<HTMLElement>('[data-story]')]
-      const marker = el.scrollTop + el.clientHeight * 0.42
-      const rootTop = el.getBoundingClientRect().top
-      let next = 0
-      nodes.forEach((node, index) => {
-        const top = node.getBoundingClientRect().top - rootTop + el.scrollTop
-        if (top <= marker) next = index
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        const nodes = [...el.querySelectorAll<HTMLElement>('[data-story]')]
+        const marker = el.scrollTop + el.clientHeight * 0.42
+        const rootTop = el.getBoundingClientRect().top
+        let next = 0
+        nodes.forEach((node, index) => {
+          const top = node.getBoundingClientRect().top - rootTop + el.scrollTop
+          if (top <= marker) next = index
+        })
+        setStep((current) => (current === next ? current : next))
       })
-      setStep(next)
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
-    return () => el.removeEventListener('scroll', onScroll)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
   }, [explore])
 
   const fallback = (
@@ -157,15 +179,17 @@ export function GlassesScreen() {
 
   const stage = can3d ? (
     <CanvasGuard fallback={fallback}>
-      <Suspense fallback={<div className="glasses-fallback skeleton">Loading glasses…</div>}>
+      <Suspense fallback={<div className="glasses-fallback skeleton">Loading sport shield…</div>}>
         <GlassesCanvas
           view={view}
           explore={explore}
           autoRotate={autoRotate}
           selected={selected}
-          onSelect={setSelected}
           compact={compact}
+          active={stageVisible}
           onProject={setProjected}
+          onHotspots={setHotspots}
+          onReady={markReady}
         />
       </Suspense>
     </CanvasGuard>
@@ -175,7 +199,6 @@ export function GlassesScreen() {
     setExplore(true)
     setProjected([])
     scroller.current?.scrollTo({ top: 0 })
-    toast('Explore freely')
   }
 
   return (
@@ -183,46 +206,38 @@ export function GlassesScreen() {
       {!explore ? (
         <section className="product-story">
           <div className="story-shell" data-tour="glasses-stage">
-            <div className="story-canvas-pane" ref={canvasPane}>
+            <div className={`story-canvas-pane ${explore ? 'is-explore' : 'is-story'}`} ref={canvasPane}>
               {stage}
-              <Callouts items={projected} width={pane.width} height={pane.height} />
+              {modelReady ? null : <div className="glasses-fallback skeleton model-loader">Loading sport shield…</div>}
+              <Callouts items={callouts} width={pane.width} height={pane.height} />
               <div className="callout-labels">
-                {projected.filter((item) => item.visible).map((item, _index, list) => {
-                  const sameSide = list.filter((entry) => entry.side === item.side)
+                {callouts.map((item) => {
+                  const sameSide = callouts.filter((entry) => entry.side === item.side)
                   const order = sameSide.findIndex((entry) => entry.label === item.label)
-                  const top = 16 + order * 58
+                  const top = 46 + order * (compact ? 50 : 56)
                   return (
-                    <div className={`callout-label ${item.side}`} key={item.label} style={{ top: `${Math.min(pane.height - 64, top)}px` }}>
+                    <div className={`callout-label ${item.side}`} key={item.label} style={{ top: `${top}px` }}>
                       <strong>{item.label}</strong>
                       <span>{item.detail}</span>
                     </div>
                   )
                 })}
               </div>
-              {view.hud ? <LiveHud /> : null}
               <p className="story-progress">{String(step + 1).padStart(2, '0')} / {String(storyViews.length).padStart(2, '0')}</p>
             </div>
             <div className="story-copy-pane">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={view.id}
-                  className="story-copy"
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -12 }}
-                  transition={{ duration: 0.35 }}
-                >
-                  {view.id === 'hero' ? <span className="soon-badge">Coming soon</span> : <p className="eyebrow">{view.kicker}</p>}
-                  <h1>{view.title}</h1>
-                  <p>{view.body}</p>
-                </motion.div>
-              </AnimatePresence>
+              <div className="story-copy" key={view.id}>
+                {view.id === 'hero' ? <span className="soon-badge">Coming soon</span> : <p className="eyebrow">{view.kicker}</p>}
+                <h1>{view.title}</h1>
+                <p>{view.body}</p>
+              </div>
             </div>
           </div>
           <div className="story-track" aria-hidden="true">
             {storyViews.map((item) => (
               <div className="story-spacer" data-story={item.id} key={item.id} />
             ))}
+            <div className="story-spacer story-spacer-end" aria-hidden="true" />
           </div>
         </section>
       ) : (
@@ -232,7 +247,20 @@ export function GlassesScreen() {
             <h1>Explore freely</h1>
             <p>Drag to orbit, pinch or scroll to zoom, and tap a hotspot.</p>
           </div>
-          <div className="story-canvas-pane explore-canvas" ref={canvasPane}>{stage}</div>
+          <div className="story-canvas-pane explore-canvas is-explore" ref={canvasPane}>
+            {stage}
+            {modelReady ? null : <div className="glasses-fallback skeleton model-loader">Loading sport shield…</div>}
+            {hotspots.filter((spot) => spot.visible).map((spot) => (
+              <button
+                key={spot.id}
+                type="button"
+                className={`hotspot ${selected === spot.id ? 'on' : ''}`}
+                style={{ left: spot.x, top: spot.y }}
+                onClick={() => setSelected(spot.id)}
+                aria-label={glassesFeatures.find((item) => item.id === spot.id)?.title ?? spot.id}
+              />
+            ))}
+          </div>
           <article className="explore-feature">
             <h2>{feature.title}</h2>
             <p>{feature.body}</p>
