@@ -1,6 +1,7 @@
-export type TabId = 'summary' | 'sources' | 'care' | 'coach' | 'more'
+export type TabId = 'summary' | 'sources' | 'glasses' | 'care' | 'coach' | 'more'
 
 export type Route =
+  | { name: 'intro' }
   | { name: 'summary' }
   | { name: 'metric'; id: string }
   | { name: 'sources' }
@@ -85,4 +86,11 @@ export type AppState = {
   chat: ChatMessage[]
   doctorNotes: Record<string, string>
   explicitArt9: boolean
+  followUpBooked: boolean
+  introSeen: boolean
+}
+
+export type Toast = {
+  id: string
+  text: string
 }

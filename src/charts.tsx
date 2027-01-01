@@ -21,7 +21,7 @@ export function Sparkline({ values, color = '#007cc3', height = 36, fill = true 
   return (
     <svg className="spark" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" width="100%" height={height} aria-hidden="true">
       {fill ? <path d={area} fill={color} opacity="0.18" /> : null}
-      <path d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="spark-line" d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -55,6 +55,7 @@ export function Ring({ value, label, color = '#1aa3e0' }: { value: number; label
           strokeLinecap="round"
           strokeDasharray={circ}
           strokeDashoffset={offset}
+          className="ring-value"
           transform="rotate(-90 42 42)"
         />
       </svg>

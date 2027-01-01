@@ -32,7 +32,10 @@ export function MoreScreen() {
           Interactions stay in this browser. Reset restores the sample day for User.
         </p>
         <button className="btn ghost block" style={{ marginTop: 12 }} type="button" onClick={resetDemo}>
-          Reset sample data
+          Reset demo
+        </button>
+        <button className="btn secondary block" style={{ marginTop: 8 }} type="button" onClick={() => go({ name: 'intro' })}>
+          Back to intro
         </button>
       </section>
       <FooterNote />

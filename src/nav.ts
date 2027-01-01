@@ -1,10 +1,11 @@
 import type { Route, TabId } from './types'
 
 export function parseHash(hash: string): Route {
-  const path = hash.replace(/^#/, '') || '/summary'
+  const path = hash.replace(/^#/, '') || '/intro'
   const parts = path.split('/').filter(Boolean)
   const [head, id] = parts
 
+  if (head === 'intro' || head === '') return { name: 'intro' }
   if (head === 'metric' && id) return { name: 'metric', id }
   if (head === 'source' && id) return { name: 'source', id }
   if (head === 'patient' && id) return { name: 'patient', id }
@@ -17,7 +18,8 @@ export function parseHash(hash: string): Route {
   if (head === 'rewards') return { name: 'rewards' }
   if (head === 'doctor') return { name: 'doctor' }
   if (head === 'more') return { name: 'more' }
-  return { name: 'summary' }
+  if (head === 'summary') return { name: 'summary' }
+  return { name: 'intro' }
 }
 
 export function href(route: Route): string {
@@ -28,6 +30,8 @@ export function href(route: Route): string {
       return `#/source/${route.id}`
     case 'patient':
       return `#/patient/${route.id}`
+    case 'intro':
+      return '#/intro'
     case 'summary':
       return '#/summary'
     default:
@@ -37,7 +41,8 @@ export function href(route: Route): string {
 
 export function tabFor(route: Route): TabId {
   if (route.name === 'summary' || route.name === 'metric') return 'summary'
-  if (route.name === 'sources' || route.name === 'source' || route.name === 'glasses') return 'sources'
+  if (route.name === 'sources' || route.name === 'source') return 'sources'
+  if (route.name === 'glasses') return 'glasses'
   if (route.name === 'care' || route.name === 'briefing') return 'care'
   if (route.name === 'coach') return 'coach'
   return 'more'

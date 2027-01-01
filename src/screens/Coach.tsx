@@ -53,7 +53,7 @@ export function CoachScreen() {
       </div>
 
       <div className="chat-pane">
-        <div className="chat">
+        <div className="chat" data-tour="coach-chat">
           {state.chat.map((message) => (
             <div className={`bubble ${message.from}`} key={message.id}>
               {message.text}
@@ -103,13 +103,21 @@ export function CoachScreen() {
             const ultraOnly = session.status === 'Ultra'
             const locked = ultraOnly && plan !== 'ultra'
             return (
-              <article className="row" key={session.day}>
+              <button
+                className="row"
+                type="button"
+                key={session.day}
+                onClick={() => {
+                  if (locked) setCoachPlan('ultra')
+                  else sendChat(`Tell me about ${session.day} ${session.title}`)
+                }}
+              >
                 <div className="grow">
                   <h3>{session.day} · {locked ? 'Personalised session' : session.title}</h3>
                   <p className="small">{locked ? 'Available with Coach Ultra' : session.detail}</p>
                 </div>
                 <span className={`badge ${locked ? 'off' : session.status === 'Today' ? '' : 'good'}`}>{locked ? 'Ultra' : session.status}</span>
-              </article>
+              </button>
             )
           })}
         </div>

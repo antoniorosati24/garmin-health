@@ -20,7 +20,7 @@ export function SummaryScreen() {
         <UserAvatar onClick={() => go({ name: 'more' })} />
       </div>
 
-      <section className="hero">
+      <section className="hero" data-tour="summary-hero">
         <div>
           <p className="eyebrow">Your data, finally understood</p>
           <h1>Ready for an easy day</h1>

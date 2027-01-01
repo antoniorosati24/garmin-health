@@ -16,9 +16,10 @@ import type {
   PlanStep,
   RecipientId,
   SourceState,
+  Toast,
 } from './types'
 
-const STORAGE_KEY = 'garmin-health-prototype-v3'
+const STORAGE_KEY = 'garmin-health-prototype-v4'
 
 const defaultSources = (): SourceState[] =>
   sourcesCatalog.map((source) => ({
@@ -52,6 +53,8 @@ export const initialState = (): AppState => ({
   chat: defaultChat,
   doctorNotes: {},
   explicitArt9: true,
+  followUpBooked: false,
+  introSeen: false,
 })
 
 function loadState(): AppState {
@@ -97,7 +100,21 @@ type Store = {
   sendChat: (text: string) => void
   setDoctorNote: (patientId: string, note: string) => void
   resetDemo: () => void
+  bookFollowUp: () => void
+  syncSource: (id: string) => void
+  markIntroSeen: () => void
+  toast: (text: string) => void
+  toasts: Toast[]
+  syncingId: string | null
   gpSharing: boolean
+}
+
+function haptic() {
+  try {
+    navigator.vibrate?.(12)
+  } catch {
+    /* ignore */
+  }
 }
 
 const StoreContext = createContext<Store | null>(null)
@@ -109,7 +126,15 @@ function logEvent(who: string, what: string, kind: AccessEvent['kind']): AccessE
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(() => loadState())
   const [coachTyping, setCoachTyping] = useState(false)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [syncingId, setSyncingId] = useState<string | null>(null)
   const replyTimer = useRef<number | null>(null)
+
+  const toast = (text: string) => {
+    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+    setToasts((current) => [...current.slice(-2), { id, text }])
+    window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== id)), 2600)
+  }
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
@@ -129,22 +154,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       state,
       coachTyping,
+      toasts,
+      syncingId,
       gpSharing: state.consents.gp.on && state.explicitArt9,
-      setCareSubscribed: (careSubscribed) => setState((current) => ({ ...current, careSubscribed })),
-      setCoachPlan: (coachPlan) => setState((current) => ({ ...current, coachPlan })),
-      requestSupport: (note) =>
+      toast,
+      markIntroSeen: () => setState((current) => ({ ...current, introSeen: true })),
+      setCareSubscribed: (careSubscribed) => {
+        haptic()
+        setState((current) => ({ ...current, careSubscribed }))
+        toast(careSubscribed ? 'Garmin Health Care is active in this demo' : 'Garmin Health Care preview closed')
+      },
+      setCoachPlan: (coachPlan) => {
+        haptic()
+        setState((current) => ({ ...current, coachPlan }))
+        toast(`Coach ${coachPlan === 'free' ? 'Free' : coachPlan === 'pro' ? 'Pro' : 'Ultra'} selected`)
+      },
+      bookFollowUp: () => {
+        haptic()
+        setState((current) => ({ ...current, followUpBooked: true }))
+        toast('Follow-up held for Monday 25 Jan, 09:30')
+      },
+      requestSupport: (note) => {
+        haptic()
         push(logEvent('User', 'Asked the care desk for online support', 'share'), {
           supportOpen: true,
           supportNote: note,
-        }),
-      toggleStep: (id) =>
+        })
+        toast('Care desk received the request')
+      },
+      toggleStep: (id) => {
+        haptic()
         setState((current) => ({
           ...current,
           plan: current.plan.map((step: PlanStep) => (step.id === id ? { ...step, done: !step.done } : step)),
-        })),
+        }))
+      },
       setConsent: (id, on) => {
+        haptic()
         const recipient = recipients.find((item) => item.id === id)
         const name = recipient?.name ?? id
+        toast(on ? `Sharing with ${name} is on` : `Sharing with ${name} is off`)
         setState((current) => {
           const previous = current.consents[id]
           const types = on && previous.types.length === 0 ? (['activity'] as DataTypeId[]) : previous.types
@@ -176,7 +225,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ],
           }
         }),
-      revokeAll: () =>
+      revokeAll: () => {
+        haptic()
+        toast('Every share revoked')
         setState((current) => {
           const consents = { ...current.consents }
           for (const key of Object.keys(consents) as RecipientId[]) {
@@ -188,13 +239,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             explicitArt9: false,
             accessLog: [logEvent('User', 'Revoked every share in one tap', 'revoke'), ...current.accessLog],
           }
-        }),
+        })
+      },
       setEmployerProgramme: (on) =>
         push(
           logEvent('User', on ? 'Joined the employer welfare programme' : 'Left the employer welfare programme', on ? 'share' : 'revoke'),
           { employerProgramme: on },
         ),
-      toggleSource: (id) =>
+      syncSource: (id) => {
+        haptic()
+        setSyncingId(id)
+        toast('Syncing source…')
+        window.setTimeout(() => {
+          setState((current) => ({
+            ...current,
+            sources: current.sources.map((source) =>
+              source.id === id ? { ...source, connected: true, lastSync: 'Just now' } : source,
+            ),
+          }))
+          setSyncingId(null)
+          toast('Source synced')
+        }, 900)
+      },
+      toggleSource: (id) => {
+        haptic()
+        toast('Source connection updated')
         setState((current) => ({
           ...current,
           sources: current.sources.map((source) =>
@@ -216,19 +285,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ),
             ...current.accessLog,
           ],
-        })),
-      joinChallenge: (id) =>
+        }))
+      },
+      joinChallenge: (id) => {
+        haptic()
         setState((current) => ({
           ...current,
           joinedChallenges: current.joinedChallenges.includes(id)
             ? current.joinedChallenges
             : [...current.joinedChallenges, id],
-        })),
-      redeem: (id, cost) =>
+        }))
+        toast('Challenge joined')
+      },
+      redeem: (id, cost) => {
+        haptic()
         setState((current) => {
           if (current.points < cost || current.redeemed.includes(id)) return current
+          toast('Perk redeemed in this demo')
           return { ...current, points: current.points - cost, redeemed: [...current.redeemed, id] }
-        }),
+        })
+      },
       sendChat: (text) => {
         const trimmed = text.trim()
         if (!trimmed || coachTyping) return
@@ -254,11 +330,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (replyTimer.current) window.clearTimeout(replyTimer.current)
         replyTimer.current = null
         setCoachTyping(false)
+        setSyncingId(null)
         localStorage.removeItem(STORAGE_KEY)
         setState(initialState())
+        toast('Demo reset')
       },
     }
-  }, [state, coachTyping])
+  }, [state, coachTyping, toasts, syncingId])
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
 }

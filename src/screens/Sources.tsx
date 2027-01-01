@@ -4,12 +4,12 @@ import { useStore } from '../state'
 import { BackTitle, FooterNote, LinkRow, Section, Toggle } from '../ui'
 
 export function SourcesScreen() {
-  const { state } = useStore()
+  const { state, syncSource, syncingId } = useStore()
   const garmin = sourcesCatalog.filter((source) => source.group === 'garmin')
   const external = sourcesCatalog.filter((source) => source.group === 'external')
 
   return (
-    <div className="screen">
+    <div className="screen" data-tour="sources">
       <div className="topbar">
         <div>
           <p className="eyebrow">Connected sources</p>
@@ -33,6 +33,9 @@ export function SourcesScreen() {
           )
         })}
       </div>
+      <button className="btn secondary block" style={{ marginTop: 10 }} type="button" onClick={() => syncSource('watch')} disabled={syncingId === 'watch'}>
+        {syncingId === 'watch' ? 'Syncing watch…' : 'Sync watch now'}
+      </button>
 
       <Section title="Brought in by you" />
       <div className="stack">
@@ -58,6 +61,15 @@ export function SourcesScreen() {
   )
 }
 
+function SyncButton({ id }: { id: string }) {
+  const { syncSource, syncingId } = useStore()
+  return (
+    <button className="btn secondary block" type="button" onClick={() => syncSource(id)} disabled={syncingId === id}>
+      {syncingId === id ? 'Syncing…' : 'Sync now'}
+    </button>
+  )
+}
+
 export function SourceScreen({ id }: { id: string }) {
   const { state, toggleSource } = useStore()
   const source = sourcesCatalog.find((item) => item.id === id) ?? sourcesCatalog[0]
@@ -75,6 +87,7 @@ export function SourceScreen({ id }: { id: string }) {
           <Toggle on={Boolean(live?.connected)} label={`Connect ${source.name}`} onChange={() => toggleSource(source.id)} />
         </div>
         <p className="sub">{source.detail}</p>
+        <SyncButton id={source.id} />
       </section>
       <Section title="What leaves the device" />
       <article className="card">

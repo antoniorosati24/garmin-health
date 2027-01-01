@@ -5,7 +5,7 @@ import { useStore } from '../state'
 import { BackTitle, FooterNote, RoleAvatar, Section } from '../ui'
 
 export function CareScreen() {
-  const { state, requestSupport, setCareSubscribed, toggleStep, gpSharing } = useStore()
+  const { state, requestSupport, setCareSubscribed, toggleStep, gpSharing, bookFollowUp } = useStore()
   const [note, setNote] = useState('')
   const [ask, setAsk] = useState(false)
   const contact = clinicians[0]
@@ -25,9 +25,12 @@ export function CareScreen() {
         <p className="eyebrow">Single point of contact</p>
         <h2>{contact.name}</h2>
         <p className="sub">{contact.place}</p>
-        <p className="small" style={{ marginTop: 8 }}>{contact.next}</p>
+        <p className="small" style={{ marginTop: 8 }}>{state.followUpBooked ? 'Follow-up booked · Mon 25 Jan, 09:30' : contact.next}</p>
         <div className="btn-row" style={{ marginTop: 14 }}>
           <button className="btn" type="button" onClick={() => setAsk(true)}>Request online support</button>
+          <button className="btn secondary" type="button" onClick={bookFollowUp} disabled={state.followUpBooked}>
+            {state.followUpBooked ? 'Follow-up booked' : 'Book follow-up'}
+          </button>
         </div>
         {state.supportOpen ? (
           <p className="note good" style={{ marginTop: 12 }}>
@@ -89,7 +92,7 @@ export function CareScreen() {
       </button>
 
       <Section title="Care subscription" />
-      <section className={`card plan-card ${state.careSubscribed ? 'current' : ''}`}>
+      <section className={`card plan-card ${state.careSubscribed ? 'current' : ''}`} data-tour="care-plan">
         <div className="price">
           <div>
             <h3>{carePlan.name}</h3>
