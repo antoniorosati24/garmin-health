@@ -17,7 +17,7 @@ export function ToastHost({ items }: { items: { id: string; text: string }[] }) 
 export function FooterNote() {
   return (
     <p className="footer-note">
-      Student concept prototype for H-FARM College. Not an official Garmin product. Sample data only.
+      Student concept prototype for H-FARM College. Not an official Garmin product. Sample data only. The sport shield was sculpted for this concept and carries no brand marks.
     </p>
   )
 }
